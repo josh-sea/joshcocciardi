@@ -85,7 +85,7 @@ const useReelRadius = (stageRef) => {
       const wide = vw >= 860;
       // Width: the toy is 2.5 R wide (2.6 with the lever and some slack).
       const byWidth = wide ? Math.min(560, (Math.min(vw, 1120) - 56) * 0.55) / 2.6 : (vw - 32) / 2.6;
-      // Height: on a phone the shelf and caption sit under the toy (~330px).
+      // Height: on a phone the shelf sits above the toy and a compact card below (~330px).
       const byHeight = wide ? (vh - 120) / 2.25 : (vh - 64 - 350) / 2.2;
       setR(Math.max(96, Math.floor(Math.min(byWidth, byHeight, 230))));
     };
@@ -254,49 +254,59 @@ const Reel = ({ reels }) => {
           </button>
         </div>
 
-        <div className="reel-caption">
-          <div className="reel-shelf" role="group" aria-label="Choose a reel">
-            {reels.map((r, i) => (
-              <button
-                key={r.id}
-                type="button"
-                className="key shelf-reel"
-                aria-pressed={i === reelIdx}
-                onClick={() => load(i)}
-              >
-                <MiniReel />
-                {r.name}
-              </button>
-            ))}
-          </div>
-          <div aria-live="polite">
-          <span className="reel-count">
-            {reel.name} reel · frame {active + 1} of {n} · {f.kindLabel}
-          </span>
-          <h3>{f.title}</h3>
-          <p>{f.blurb}</p>
-          <span className="reel-host">{f.host}</span>
-          <div className="reel-actions">
-            <SmartLink to={f.link} className="key key--blue">
-              {isExternal(f.link) ? "Visit" : "Open"} {f.title} <Icon name="arrow" size={14} />
-            </SmartLink>
-          </div>
-          <div className="reel-jump" role="group" aria-label="Jump to frame">
-            {frames.map((fr, i) => (
-              <button
-                key={fr.id}
-                type="button"
-                className="key key--small"
-                aria-pressed={i === active}
-                aria-label={`Frame ${i + 1}: ${fr.title}`}
-                onClick={() => goTo(i)}
-              >
-                {i + 1}
-              </button>
-            ))}
-          </div>
-          <p className="reel-hint">Scroll to turn the reel, pull the lever, or load another reel.</p>
-          </div>
+        <div className="reel-shelf" role="group" aria-label="Choose a reel">
+          {reels.map((r, i) => (
+            <button
+              key={r.id}
+              type="button"
+              className="key shelf-reel"
+              aria-pressed={i === reelIdx}
+              onClick={() => load(i)}
+            >
+              <MiniReel />
+              {r.name}
+            </button>
+          ))}
+        </div>
+
+        {/* The frame in the lenses, pulled out from behind the viewer so it can
+            be seen properly. It pops out again each time the frame changes. */}
+        <div className="reel-slide-wrap" aria-live="polite">
+          <article key={`${reel.id}-${active}`} className="reel-slide">
+            <div className="reel-mount">
+              <span>
+                {reel.name} reel · {f.kindLabel}
+              </span>
+              <span>
+                {String(active + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}
+              </span>
+            </div>
+            {f.frame && <img className="reel-shot" src={f.frame} alt={`${f.title} screenshot`} />}
+            <div className="reel-slide-body">
+              <h3>{f.title}</h3>
+              <p>{f.blurb}</p>
+              <span className="reel-host">{f.host}</span>
+              <div className="reel-actions">
+                <SmartLink to={f.link} className="key key--accent key--small">
+                  {isExternal(f.link) ? "Visit" : "Open"} {f.title} <Icon name="arrow" size={13} />
+                </SmartLink>
+                <div className="reel-jump" role="group" aria-label="Jump to frame">
+                  {frames.map((fr, i) => (
+                    <button
+                      key={fr.id}
+                      type="button"
+                      className="key key--small"
+                      aria-pressed={i === active}
+                      aria-label={`Frame ${i + 1}: ${fr.title}`}
+                      onClick={() => goTo(i)}
+                    >
+                      {i + 1}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </article>
         </div>
       </div>
     </section>

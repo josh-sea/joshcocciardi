@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import headshot from "../assets/josh_headshot.JPG";
 import { ALL_PROJECTS, EDUCATION, EXPERIENCE, PROFILE, REELS, STACK } from "./data";
+import BalloonLink from "./Balloon";
 import Reel from "./Reel";
 import { Icon, usePageTitle } from "./ui";
 
@@ -12,10 +13,12 @@ const Home = () => {
     <>
       <section className="section hero">
         <div>
-          <span className="hero-role">
+          <span className="eyebrow">
             {PROFILE.role}, {PROFILE.company}
           </span>
-          <h1>Hi, I'm Josh.</h1>
+          <h1>
+            Hi, I'm <em>Josh.</em>
+          </h1>
           <p className="hero-lede">
             I get software working inside other people's businesses. At {PROFILE.company} I run{" "}
             <strong>technical implementations</strong>, taking new customers from signed contract to live.
@@ -23,12 +26,12 @@ const Home = () => {
             run right here in the browser.
           </p>
           <div className="hero-actions">
-            <Link to="/projects" className="key key--blue">
+            <Link to="/projects" className="key key--accent">
               See what I've built
             </Link>
-            <Link to="/contact" className="key">
+            <BalloonLink to="/contact" className="key">
               Get in touch
-            </Link>
+            </BalloonLink>
           </div>
         </div>
         <div className="photo">
@@ -39,8 +42,11 @@ const Home = () => {
       <section className="section">
         <div className="section-head">
           <div>
+            <span className="stop">
+              <b>25%</b>#1E3D6E
+            </span>
             <h2>A few favorites</h2>
-            <p>Three reels of seven. Pick one, then scroll to turn it.</p>
+            <p>Three reels of seven. Pick one, then scroll or pull the lever to turn it.</p>
           </div>
           <Link to="/projects" className="key key--small">
             All {ALL_PROJECTS.length} <Icon name="arrow" size={13} />
@@ -49,14 +55,21 @@ const Home = () => {
       </section>
       <Reel reels={REELS} />
 
-      <section className="section">
+      <section className="section section--low">
         <div className="section-head">
-          <h2>Experience</h2>
+          <div>
+            <span className="stop">
+              <b>50%</b>#8294A8
+            </span>
+            <h2>Experience</h2>
+          </div>
         </div>
         <div className="two-col">
           <div className="card timeline">
             {EXPERIENCE.map((j) => (
-              <article className="job" key={j.company}>
+              <article className={j.current ? "job now" : "job"} key={j.company}>
+                <span className="job-dot" aria-hidden="true" />
+                <div>
                 <div className="job-head">
                   <h3>
                     {j.company} <span>· {j.role}</span>
@@ -64,6 +77,7 @@ const Home = () => {
                   <span className={j.current ? "job-when now" : "job-when"}>{j.when}</span>
                 </div>
                 <p>{j.summary}</p>
+                </div>
               </article>
             ))}
           </div>
@@ -95,16 +109,19 @@ const Home = () => {
       </section>
 
       <section className="section">
-        <div className="card cta">
+        <div className="cta">
           <div>
+            <span className="stop">
+              <b>75%</b>#EBAE7E
+            </span>
             <h2>Want to talk?</h2>
             <p>Implementation work, integrations, or something you'd like built.</p>
           </div>
           <div className="cta-actions">
-            <Link to="/contact" className="key key--blue">
-              Send a message
-            </Link>
-            <a href={PROFILE.linkedin} className="key" target="_blank" rel="noopener noreferrer">
+            <BalloonLink to="/contact" className="key key--cmd">
+              <b>$</b> ./say-hello
+            </BalloonLink>
+            <a href={PROFILE.linkedin} className="key key--low" target="_blank" rel="noopener noreferrer">
               LinkedIn
             </a>
           </div>

@@ -14,24 +14,30 @@ html.reel-snap { scroll-snap-type: y proximity; }
 .reel-stage {
   position: sticky;
   display: grid;
-  align-items: center;
+  grid-template-areas: "shelf" "toy" "slide";
+  align-content: center;
   justify-items: center;
-  gap: 20px;
   padding: 12px 0 20px;
 }
 @media (min-width: 860px) {
-  .reel-stage { grid-template-columns: auto minmax(0, 1fr); gap: 56px; justify-items: start; }
+  .reel-stage {
+    grid-template-areas: "shelf shelf" "toy slide";
+    grid-template-columns: auto minmax(0, 360px);
+    justify-content: center;
+    align-items: center;
+    row-gap: 18px;
+  }
 }
 
 .reel-toy {
-  --paper: #f6f3ec;
-  --paper-ink: #6f6858;
+  grid-area: toy;
   position: relative;
+  z-index: 2;
+  filter: drop-shadow(3px 8px 12px rgba(0, 0, 0, 0.4));
   width: calc(var(--R) * 2.5);
   height: calc(var(--R) * 2.14);
   flex-shrink: 0;
 }
-@media (prefers-color-scheme: dark) { .reel-toy { --paper: #e9e4d8; } }
 
 /* ── The reel ─────────────────────────────────────────────────────────────── */
 
@@ -48,17 +54,9 @@ html.reel-snap { scroll-snap-type: y proximity; }
   will-change: transform;
 }
 /* The center hole lets the page show through. */
-.reel-disc::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: calc(var(--R) * 0.17);
-  height: calc(var(--R) * 0.17);
-  margin: calc(var(--R) * -0.085) 0 0 calc(var(--R) * -0.085);
-  border-radius: 50%;
-  background: var(--page);
-  box-shadow: inset 1px 2px 3px rgba(0, 0, 0, 0.35);
+.reel-disc {
+  -webkit-mask: radial-gradient(circle calc(var(--R) * 0.085), transparent 97%, #000 100%);
+  mask: radial-gradient(circle calc(var(--R) * 0.085), transparent 97%, #000 100%);
 }
 .reel-print { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .reel-print text { fill: var(--paper-ink); font-family: var(--font); font-weight: 600; }
@@ -91,11 +89,13 @@ html.reel-snap { scroll-snap-type: y proximity; }
   top: calc(var(--R) * 0.66);
   height: calc(var(--R) * 1.46);
   border-radius: calc(var(--R) * 0.3) calc(var(--R) * 0.3) calc(var(--R) * 0.55) calc(var(--R) * 0.55);
-  background: linear-gradient(180deg, #3d97ff 0%, #007aff 38%, #0063d6 100%);
+  background: linear-gradient(180deg, var(--viewer-a) 0%, var(--viewer-b) 40%, var(--viewer-c) 100%);
   border-style: solid;
   border-width: 1px 3px 3px 1px;
-  border-color: #6fb3ff #0048a8 #0048a8 #6fb3ff;
-  box-shadow: 3px 4px 10px rgba(0, 40, 100, 0.35);
+  border-color: var(--viewer-hi) var(--viewer-lo) var(--viewer-lo) var(--viewer-hi);
+  /* The nose bridge, cut out so the page shows through. */
+  -webkit-mask: radial-gradient(circle calc(var(--R) * 0.25) at 50% calc(100% + var(--R) * 0.03), transparent 97%, #000 100%);
+  mask: radial-gradient(circle calc(var(--R) * 0.25) at 50% calc(100% + var(--R) * 0.03), transparent 97%, #000 100%);
 }
 /* The slot the reel drops into. */
 .viewer-body::before {
@@ -106,23 +106,9 @@ html.reel-snap { scroll-snap-type: y proximity; }
   top: calc(var(--R) * 0.06);
   height: calc(var(--R) * 0.035);
   border-radius: 99px;
-  background: #002f6e;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  background: var(--viewer-slot);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.2);
 }
-/* The nose bridge. */
-.viewer-body::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--R) * -0.22);
-  width: calc(var(--R) * 0.5);
-  height: calc(var(--R) * 0.5);
-  margin-left: calc(var(--R) * -0.25);
-  border-radius: 50%;
-  background: var(--page);
-  box-shadow: inset 0 3px 3px rgba(0, 40, 100, 0.35);
-}
-
 .viewer-lens {
   position: absolute;
   top: calc(var(--R) * (1.04 - 0.3));
@@ -132,8 +118,8 @@ html.reel-snap { scroll-snap-type: y proximity; }
   overflow: hidden;
   background: #0d0f12;
   box-shadow:
-    0 0 0 calc(var(--R) * 0.045) #12233a,
-    0 0 0 calc(var(--R) * 0.06) #4a9eff,
+    0 0 0 calc(var(--R) * 0.045) var(--lens-ring),
+    0 0 0 calc(var(--R) * 0.06) var(--lens-trim),
     inset 0 0 calc(var(--R) * 0.08) rgba(0, 0, 0, 0.9);
 }
 .viewer-lens--l { left: calc(var(--R) * (1.25 - 0.7 - 0.3)); }
@@ -160,10 +146,10 @@ html.reel-snap { scroll-snap-type: y proximity; }
   padding: 0;
   border-style: solid;
   border-width: 1px 3px 3px 1px;
-  border-color: #6fb3ff #0048a8 #0048a8 #6fb3ff;
+  border-color: var(--lever-hi) var(--lever-lo) var(--lever-lo) var(--lever-hi);
   border-radius: 0 calc(var(--R) * 0.08) calc(var(--R) * 0.08) 0;
-  background: linear-gradient(90deg, #0067e0, #2f8fff);
-  box-shadow: 2px 3px 5px rgba(0, 40, 100, 0.35);
+  background: linear-gradient(90deg, var(--lever-a), var(--lever-b));
+  box-shadow: 2px 3px 5px rgba(0, 0, 0, 0.35);
   cursor: pointer;
   transition: transform 90ms ease;
   -webkit-tap-highlight-color: transparent;
@@ -172,23 +158,73 @@ html.reel-snap { scroll-snap-type: y proximity; }
 .viewer-lever.is-down { transform: translateY(calc(var(--R) * 0.16)); }
 .viewer-lever span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
-/* ── Caption ──────────────────────────────────────────────────────────────── */
+/* ── The slide behind the viewer ───────────────────────────────────────── */
 
-.reel-caption { width: 100%; max-width: 30rem; }
-.reel-count { font-size: 0.85rem; color: var(--ink-3); }
-.reel-caption h3 { font-size: clamp(1.5rem, 3.4vw, 2.1rem); margin-top: 6px; letter-spacing: -0.025em; }
-.reel-caption p { color: var(--ink-2); margin-top: 8px; font-size: 1.02rem; min-height: 3.1em; }
-.reel-host { display: block; margin-top: 10px; font: 0.8rem/1.3 var(--mono); color: var(--ink-3); }
-.reel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px; }
-.reel-jump { display: flex; gap: 6px; margin-top: 20px; flex-wrap: wrap; }
-.reel-jump .key { min-width: 36px; }
-.reel-hint { margin-top: 14px; font-size: 0.85rem; color: var(--ink-3); }
+/* On a wide screen it tucks under the viewer's right edge and pops out to the
+   right; on a phone it tucks under the viewer's chin and drops down. Either
+   way the top of the slide is a paper mount, so the part hidden behind the
+   viewer is only mount. */
+.reel-slide-wrap { grid-area: slide; position: relative; z-index: 1; width: min(380px, 100%); margin-top: -46px; }
+@media (min-width: 860px) { .reel-slide-wrap { width: 360px; margin: 0 0 0 -34px; } }
+
+.reel-slide {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--slide-body);
+  border: 1px solid var(--card-edge);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+  backdrop-filter: var(--card-blur);
+  -webkit-backdrop-filter: var(--card-blur);
+  animation: slide-down 520ms cubic-bezier(0.2, 0.9, 0.25, 1.12) both;
+}
+@media (min-width: 860px) { .reel-slide { rotate: 0.8deg; animation-name: slide-right; } }
+@keyframes slide-right { from { transform: translateX(-62%) scale(0.82); opacity: 0.2; } to { transform: none; opacity: 1; } }
+@keyframes slide-down { from { transform: translateY(-48%) scale(0.86); opacity: 0.2; } to { transform: none; opacity: 1; } }
+
+.reel-mount {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 52px 16px 10px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  font: 600 0.7rem/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+@media (min-width: 860px) { .reel-mount { padding: 16px 18px 12px 46px; } }
+
+.reel-shot {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 1;
+  max-height: calc(100vh - 470px);
+  object-fit: cover;
+  object-position: top;
+  background: #111;
+}
+.reel-slide-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 6px; }
+@media (min-width: 860px) { .reel-slide-body { padding-left: 46px; } }
+.reel-slide h3 { font-size: 1.5rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.025em; }
+.reel-slide p { color: var(--ink-2); font-size: 0.95rem; }
+.reel-host { font: 500 0.74rem/1.3 var(--mono); color: var(--label); overflow-wrap: anywhere; }
+.reel-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.reel-actions > .key { white-space: normal; text-align: left; line-height: 1.2; padding-block: 6px; }
+.reel-jump { display: flex; gap: 5px; flex-wrap: wrap; }
+.reel-jump .key { min-width: 32px; min-height: 32px; padding: 0 8px; font-family: var(--mono); }
+
+/* A phone has no room for a square screenshot under the toy: the slide
+   becomes a strip, thumbnail on the left. */
 @media (max-width: 859px) {
-  .reel-caption { text-align: center; }
-  .reel-actions, .reel-jump { justify-content: center; }
-  .reel-caption p { min-height: 0; }
-  .reel-jump { margin-top: 14px; }
-  .reel-hint { display: none; }
+  .reel-slide { display: grid; grid-template-columns: 96px minmax(0, 1fr); grid-template-areas: "mount mount" "shot body"; }
+  .reel-mount { grid-area: mount; }
+  .reel-shot { grid-area: shot; width: 96px; height: 96px; max-height: none; margin: 14px 0 0 14px; border-radius: 10px; }
+  .reel-slide-body { grid-area: body; padding: 12px 14px 14px; }
+  .reel-slide h3 { font-size: 1.15rem; }
+  .reel-slide p { font-size: 0.88rem; }
+  .reel-actions { grid-column: 1 / -1; }
+  .reel-jump { display: none; }
 }
 
 /* Embossed nameplate between the lenses and the nose bridge. */
@@ -200,8 +236,8 @@ html.reel-snap { scroll-snap-type: y proximity; }
   font: 700 calc(var(--R) * 0.075) / 1 var(--font);
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: #0a5ed1;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35), 0 -1px 0 rgba(0, 30, 80, 0.45);
+  color: var(--plate);
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.45);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -225,7 +261,7 @@ html.reel-snap { scroll-snap-type: y proximity; }
 
 /* ── The shelf ────────────────────────────────────────────────────────────── */
 
-.reel-shelf { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
+.reel-shelf { grid-area: shelf; justify-self: stretch; display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 .shelf-reel { gap: 10px; padding: 0 16px 0 8px; min-height: 48px; }
 .mini-reel {
   position: relative;
@@ -233,7 +269,7 @@ html.reel-snap { scroll-snap-type: y proximity; }
   height: 32px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: #f6f3ec;
+  background: var(--paper);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 /* Seven windows in a ring, then the center hole. */
@@ -258,12 +294,12 @@ html.reel-snap { scroll-snap-type: y proximity; }
   background: var(--key);
   box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.4);
 }
-.shelf-reel[aria-pressed="true"] .mini-reel::after { background: var(--blue); }
+.shelf-reel[aria-pressed="true"] .mini-reel::after { background: var(--accent); }
 @media (max-width: 859px) {
   .reel-shelf { justify-content: center; margin-bottom: 14px; }
   .shelf-reel { min-height: 42px; padding: 0 12px 0 6px; font-size: 0.86rem; }
   .mini-reel { width: 26px; height: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .reel-drop.is-dropping, .lens-disc.is-dropping { animation: none; }
+  .reel-drop.is-dropping, .lens-disc.is-dropping, .reel-slide { animation: none; }
 }

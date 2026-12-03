@@ -1,13 +1,13 @@
 import React, { useEffect } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import BalloonLink from "./Balloon";
+import DigitField from "./DigitField";
 import { PROFILE } from "./data";
 import "./site.css";
 
-const NAV = [
-  { to: "/", label: "Home", end: true },
-  { to: "/projects", label: "Projects" },
-  { to: "/contact", label: "Contact" },
-];
+// Home and Contact run the whole dusk gradient; longer pages stop at the mist
+// stop so their text stays readable, and the footer carries the sunset.
+const FULL_GRADIENT = ["/", "/contact"];
 
 const ScrollToTop = () => {
   const { pathname } = useLocation();
@@ -17,54 +17,63 @@ const ScrollToTop = () => {
   return null;
 };
 
-const Layout = () => (
-  <div className="site">
-    <ScrollToTop />
-    <header className="site-header">
-      <div className="wrap">
-        <Link to="/" className="brand">
-          Josh<span className="brand-long"> Cocciardi</span>
-        </Link>
-        <nav className="nav" aria-label="Main">
-          {NAV.map((n) => (
-            <NavLink
-              key={n.to}
-              to={n.to}
-              end={n.end}
-              className={({ isActive }) => `key key--small key--pill${isActive ? " on" : ""}`}
-            >
-              {n.label}
+const Layout = () => {
+  const { pathname } = useLocation();
+  const full = FULL_GRADIENT.includes(pathname);
+
+  return (
+    <div className={`site${full ? " site--full" : ""}`}>
+      <DigitField />
+      <ScrollToTop />
+      <header className="site-header">
+        <div className="wrap">
+          <Link to="/" className="brand">
+            Josh<span className="brand-long"> Cocciardi</span>
+          </Link>
+          <nav className="nav" aria-label="Main">
+            <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? " on" : ""}`}>
+              Home
             </NavLink>
-          ))}
-        </nav>
-      </div>
-    </header>
-
-    <main className="site-main">
-      <div className="wrap">
-        <Outlet />
-      </div>
-    </main>
-
-    <footer className="site-footer">
-      <div className="wrap">
-        <span>
-          © {new Date().getFullYear()} {PROFILE.name}. No trackers on this site.
-        </span>
-        <div className="footer-links">
-          <a className="key key--small" href={`mailto:${PROFILE.email}`}>
-            Email
-          </a>
-          <a className="key key--small" href={PROFILE.linkedin} target="_blank" rel="noopener noreferrer">
-            LinkedIn
-          </a>
-          <a className="key key--small" href={PROFILE.github} target="_blank" rel="noopener noreferrer">
-            GitHub
-          </a>
+            <BalloonLink
+              to="/contact"
+              className={`nav-link${pathname === "/contact" ? " on" : ""}`}
+              aria-current={pathname === "/contact" ? "page" : undefined}
+            >
+              Contact
+            </BalloonLink>
+          </nav>
         </div>
-      </div>
-    </footer>
-  </div>
-);
+      </header>
+
+      <main className="site-main">
+        <div className="wrap">
+          <Outlet />
+        </div>
+      </main>
+
+      <footer className="site-footer">
+        <div className="wrap">
+          <span>
+            <span className="hexmark">
+              <b>100%</b> #E66C27 ·{" "}
+            </span>
+            © {new Date().getFullYear()} {PROFILE.name}. No trackers on this site.
+          </span>
+          <div className="footer-links">
+            <BalloonLink className="key key--small key--low" to="/contact">
+              Email
+            </BalloonLink>
+            <a className="key key--small key--low" href={PROFILE.linkedin} target="_blank" rel="noopener noreferrer">
+              LinkedIn
+            </a>
+            <a className="key key--small key--low" href={PROFILE.github} target="_blank" rel="noopener noreferrer">
+              GitHub
+            </a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+};
 
 export default Layout;
