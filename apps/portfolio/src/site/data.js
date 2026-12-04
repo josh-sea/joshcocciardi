@@ -9,7 +9,7 @@ import { DOMAINS, hostFor, linkFor } from "./domains";
 
 export const PROFILE = {
   name: "Josh Cocciardi",
-  role: "Technical Implementation Manager",
+  role: "Technical Program Manager",
   company: "Casap",
   location: "Greater NYC",
   email: "joshua.cocciardi@gmail.com",
@@ -22,11 +22,11 @@ export const PROFILE = {
 export const EXPERIENCE = [
   {
     company: "Casap",
-    role: "Technical Implementation Manager",
+    role: "Technical Program Manager",
     when: "2025 to now",
     current: true,
     summary:
-      "I take new customers from signed contract to live. That means scoping the integration, mapping their data and workflows onto the platform, coordinating engineering on both sides, and staying on until the launch is boring.",
+      "Casap is a fintech platform that automates card dispute management for credit unions and financial institutions. I lead end-to-end client implementations, scoping and coordinating integrations across core banking systems (Symitar, Corelation Keystone, Fiserv DNA/XP2, FIS), card processors like Velera and Visa DPS, and digital banking platforms such as Alkami, Lumin, and Q2. Day to day, I keep engineering, operations, vendors, and client teams aligned from discovery through UAT, go-live, and post-launch.",
   },
   {
     company: "Riskified",
