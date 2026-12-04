@@ -20,10 +20,10 @@ const Home = () => {
             Hi, I'm <em>Josh.</em>
           </h1>
           <p className="hero-lede">
-            I get software working inside other people's businesses. At {PROFILE.company} I run{" "}
-            <strong>technical implementations</strong>, taking new customers from signed contract to live.
-            The rest of the time I build apps, tools and games for my family and friends, and most of them
-            run right here in the browser.
+            I enable subscription revenue by integrating with other people's businesses, software tools, and
+            platforms. As a <strong>{PROFILE.role}</strong> at {PROFILE.company}, I take new customers from signed
+            contracts to live subscriptions. The rest of the time I build apps, tools and games for my family and
+            friends, and most of them run right here in the browser!
           </p>
           <div className="hero-actions">
             <Link to="/projects" className="key key--accent">
