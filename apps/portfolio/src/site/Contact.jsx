@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { PROFILE } from "./data";
+import Shell from "./Shell";
 import { usePageTitle } from "./ui";
 import "./terminal.css";
 
@@ -50,11 +51,16 @@ const Folder = () => (
   </svg>
 );
 
-const Lights = () => (
-  <span className="term-lights" aria-hidden="true">
-    <i />
-    <i />
-    <i />
+// The green light on ./say-hello is the way into the real shell (Shell.jsx).
+const Lights = ({ onGreen }) => (
+  <span className="term-lights">
+    <i aria-hidden="true" />
+    <i aria-hidden="true" />
+    {onGreen ? (
+      <button type="button" className="tl-btn tl-green" onClick={onGreen} title="Full screen" aria-label="Open a full terminal" />
+    ) : (
+      <i aria-hidden="true" />
+    )}
   </span>
 );
 
@@ -98,6 +104,7 @@ const Contact = () => {
   const [focused, setFocused] = useState(false);
   const [front, setFront] = useState("main");
   const [session, setSession] = useState(0);
+  const [shell, setShell] = useState(false);
 
   const current = STEPS[step];
   const value = values[current.key];
@@ -186,7 +193,17 @@ const Contact = () => {
     } else if (e.key === "Escape") {
       e.preventDefault();
       restart();
+    } else if (e.key === "c" && e.ctrlKey) {
+      // ^C out of the script and into the shell.
+      e.preventDefault();
+      setShell(true);
     }
+  };
+
+  const closeShell = () => {
+    setShell(false);
+    setFront("main");
+    setTimeout(() => inputRef.current && inputRef.current.focus({ preventScroll: true }), 50);
   };
 
   const set = (e) => {
@@ -289,7 +306,7 @@ const Contact = () => {
           onMouseDown={() => setFront("main")}
         >
           <div className="term-bar">
-            <Lights />
+            <Lights onGreen={() => setShell(true)} />
             <span className="term-title">
               <Folder />
               guest — ./say-hello — 80×24
@@ -462,6 +479,7 @@ const Contact = () => {
           </div>
         </section>
       </div>
+      {shell && <Shell onExit={closeShell} />}
     </>
   );
 };

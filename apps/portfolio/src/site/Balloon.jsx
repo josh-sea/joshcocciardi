@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { BALLOON_COLORS } from "./partyColors";
 import "./balloon.css";
 
 /* --------------------------------------------------------------------------
@@ -10,6 +11,12 @@ import "./balloon.css";
    the screen for about three seconds, shrinking as the air goes, then zips
    off the edge. The link pops back into its place with a few sparkles.
 
+   Each balloon is a random party color, with a long ribbon that trails its
+   path like a rhythmic-gymnastics ribbon (a little verlet rope).
+
+   Catch it: tapping the balloon while it flies pops it and opens the
+   carnival dart game (carnival.js, loaded only then).
+
    One balloon at a time: until the link is back, another contact link just
    navigates. Reduced motion skips the balloon entirely.
    -------------------------------------------------------------------------- */
@@ -19,7 +26,125 @@ const EXIT_MS = 900;
 let flying = false;
 
 const rnd = (a, b) => a + Math.random() * (b - a);
-const isClear = (color) => !/^rgb\(/.test(color || ""); // rgba() means see-through
+
+let lastColor = -1;
+const pickColor = () => {
+  let i;
+  do i = Math.floor(Math.random() * BALLOON_COLORS.length);
+  while (i === lastColor);
+  lastColor = i;
+  return BALLOON_COLORS[i];
+};
+
+/* The ribbon: a chain of points pulled along by the knot. Drawn as a flat
+   band whose width swings as it "twists", so it reads as fabric. */
+const SEGS = 34;
+const SEG_LEN = 9;
+function makeRibbon(color) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "balloon-ribbon");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("fill", color);
+  svg.appendChild(path);
+  document.body.appendChild(svg);
+  let pts = null;
+  let old = null;
+  let phase = 0;
+  return {
+    step(ax, ay, dt) {
+      if (!pts) {
+        pts = Array.from({ length: SEGS }, (_, i) => [ax, ay + i * SEG_LEN * 0.5]);
+        old = pts.map((p) => p.slice());
+      }
+      const g = 220 * dt * dt;
+      for (let i = 1; i < SEGS; i++) {
+        const p = pts[i];
+        const o = old[i];
+        const vx = (p[0] - o[0]) * 0.975;
+        const vy = (p[1] - o[1]) * 0.975;
+        o[0] = p[0];
+        o[1] = p[1];
+        p[0] += vx;
+        p[1] += vy + g;
+      }
+      for (let k = 0; k < 5; k++) {
+        pts[0][0] = ax;
+        pts[0][1] = ay;
+        for (let i = 1; i < SEGS; i++) {
+          const a = pts[i - 1];
+          const b = pts[i];
+          const dx = b[0] - a[0];
+          const dy = b[1] - a[1];
+          const d = Math.hypot(dx, dy) || 0.001;
+          const f = (d - SEG_LEN) / d;
+          if (i === 1) {
+            b[0] -= dx * f;
+            b[1] -= dy * f;
+          } else {
+            a[0] += dx * f * 0.5;
+            a[1] += dy * f * 0.5;
+            b[0] -= dx * f * 0.5;
+            b[1] -= dy * f * 0.5;
+          }
+        }
+      }
+      phase += dt * 7;
+      // Outline the band: down one side, back up the other.
+      const left = [];
+      const right = [];
+      for (let i = 0; i < SEGS; i++) {
+        const a = pts[Math.max(0, i - 1)];
+        const b = pts[Math.min(SEGS - 1, i + 1)];
+        let nx = -(b[1] - a[1]);
+        let ny = b[0] - a[0];
+        const n = Math.hypot(nx, ny) || 1;
+        nx /= n;
+        ny /= n;
+        const taper = 1 - (i / SEGS) * 0.55;
+        const w = (0.6 + 3.4 * Math.abs(Math.cos(phase - i * 0.32))) * taper;
+        left.push(`${(pts[i][0] + nx * w).toFixed(1)} ${(pts[i][1] + ny * w).toFixed(1)}`);
+        right.push(`${(pts[i][0] - nx * w).toFixed(1)} ${(pts[i][1] - ny * w).toFixed(1)}`);
+      }
+      path.setAttribute("d", `M${left.join("L")}L${right.reverse().join("L")}Z`);
+    },
+    // Is any of the ribbon still on screen?
+    visible(W, H) {
+      return pts && pts.some((p) => p[0] > -20 && p[0] < W + 20 && p[1] > -20 && p[1] < H + 20);
+    },
+    remove() {
+      svg.remove();
+    },
+  };
+}
+
+// The carnival game, fetched the first time someone catches a balloon.
+const playCarnival = (color) =>
+  import("./carnival").then((m) => new Promise((done) => m.openCarnival({ color, onClose: done })));
+
+function popAt(x, y, color) {
+  for (let i = 0; i < 12; i++) {
+    const s = document.createElement("span");
+    s.className = "balloon-shard";
+    const a = (i / 12) * Math.PI * 2 + rnd(-0.2, 0.2);
+    const d = rnd(40, 90);
+    s.style.left = `${x}px`;
+    s.style.top = `${y}px`;
+    s.style.background = color;
+    s.style.setProperty("--dx", `${Math.cos(a) * d}px`);
+    s.style.setProperty("--dy", `${Math.sin(a) * d}px`);
+    s.style.setProperty("--r", `${rnd(-200, 200)}deg`);
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 650);
+  }
+  const word = document.createElement("span");
+  word.className = "balloon-popword";
+  word.textContent = "POP!";
+  word.style.left = `${x}px`;
+  word.style.top = `${y}px`;
+  document.body.appendChild(word);
+  setTimeout(() => word.remove(), 700);
+}
 
 function sparkle(el) {
   const r = el.getBoundingClientRect();
@@ -57,11 +182,9 @@ function launch(el) {
   const cs = getComputedStyle(el);
   const site = el.closest(".site") || document.body;
   const vars = getComputedStyle(site);
-  const clear = isClear(cs.backgroundColor);
-  const fill = clear ? vars.getPropertyValue("--accent").trim() : cs.backgroundColor;
-  const ink = clear ? vars.getPropertyValue("--accent-ink").trim() : cs.color;
+  const [fill, ink, tail] = pickColor();
 
-  // A round balloon, colored like the link, with the link's words on it.
+  // A round balloon in a random party color, with the link's words on it.
   const bw = Math.max(76, Math.min(150, r.width * 0.9 + 18));
   const bh = bw * 1.18;
   const b = document.createElement("div");
@@ -74,16 +197,30 @@ function launch(el) {
     height: `${bh}px`,
   });
   b.style.setProperty("--bal", fill);
-  b.style.setProperty("--bal-string", vars.getPropertyValue("--ink-2").trim());
   b.style.setProperty("--puff", vars.getPropertyValue("--puff").trim());
   b.innerHTML =
-    '<div class="balloon-skin"></div><span class="balloon-knot"></span>' +
-    '<svg class="balloon-string" viewBox="0 0 14 34"><path d="M7 0 C 2 7, 12 12, 7 18 S 3 29, 8 34"/></svg>';
+    '<div class="balloon-skin"></div><span class="balloon-knot"></span>';
   const skin = b.firstChild;
   skin.textContent = el.textContent.trim();
   Object.assign(skin.style, { color: ink, fontFamily: cs.fontFamily, fontSize: `${Math.min(15, parseFloat(cs.fontSize))}px` });
+  const ribbon = makeRibbon(tail);
   document.body.appendChild(b);
   el.classList.add("balloon-gone");
+
+  // Catch it to play.
+  let caught = false;
+  b.addEventListener("pointerdown", (e) => {
+    if (caught) return;
+    e.preventDefault();
+    caught = true;
+    const br = b.getBoundingClientRect();
+    popAt(br.left + br.width / 2, br.top + br.height / 2, fill);
+    b.remove();
+    ribbon.remove();
+    playCarnival(fill)
+      .catch(() => {})
+      .then(() => setTimeout(() => boopBack(el), 200));
+  });
 
   const W = window.innerWidth;
   const H = window.innerHeight;
@@ -98,6 +235,7 @@ function launch(el) {
   let last = performance.now();
 
   const frame = (now) => {
+    if (caught) return;
     const dt = Math.min(0.033, (now - last) / 1000);
     last = now;
     t += dt * 1000;
@@ -139,6 +277,11 @@ function launch(el) {
     // The air leaves through the knot, so the top of the balloon leads.
     b.style.transform = `translate(${x}px, ${y}px) rotate(${rot + 90}deg) scale(${sc * wob}, ${sc / wob})`;
 
+    // The ribbon hangs from the knot, which trails the way it's flying.
+    const back0 = Math.atan2(vy, vx) + Math.PI;
+    const knot = (bh * sc) / 2 + 5;
+    ribbon.step(cx + Math.cos(back0) * knot, cy + Math.sin(back0) * knot, dt);
+
     if (t > nextPuff) {
       nextPuff = t + 55;
       const back = Math.atan2(vy, vx) + Math.PI;
@@ -153,8 +296,9 @@ function launch(el) {
     }
 
     const off = cx < -200 || cx > W + 200 || cy < -200 || cy > H + 200;
-    if ((t >= DEFLATE_MS && off) || t > DEFLATE_MS + EXIT_MS) {
+    if ((t >= DEFLATE_MS && off && !ribbon.visible(W, H)) || t > DEFLATE_MS + EXIT_MS + 600) {
       b.remove();
+      ribbon.remove();
       setTimeout(() => boopBack(el), 220);
       return;
     }

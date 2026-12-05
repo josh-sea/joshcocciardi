@@ -170,3 +170,58 @@ a.yv:hover { color: var(--term-str); text-decoration: underline; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) { .t-cursor { animation: none; } }
+
+/* ── The real shell (Shell.jsx) ──────────────────────────────────────────
+   The green light grows the terminal to fill the screen. */
+
+.term-lights .tl-btn {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.term-lights .tl-btn::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; } /* thumb-sized */
+.term-lights .tl-btn:nth-child(1) { background: #ff5f57; }
+.term-lights .tl-btn:nth-child(2) { background: #febc2e; }
+.term-lights .tl-btn:nth-child(3), .term-lights .tl-green { background: #28c840; }
+.term:not(.is-front) .term-lights .tl-btn { background: var(--term-light-off); }
+.term-lights .tl-btn:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px rgba(40, 200, 64, 0.35); }
+.term-lights .tl-btn:focus-visible { outline: 2px solid var(--term-green); outline-offset: 2px; }
+
+.shell-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: shell-fade 0.25s ease both;
+}
+@keyframes shell-fade { from { opacity: 0; } }
+.term--shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  animation: shell-grow 0.42s cubic-bezier(0.2, 1.1, 0.3, 1) both;
+}
+@keyframes shell-grow { from { transform: scale(0.6) translateY(12%); opacity: 0; } }
+.shell-screen { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sh-line { white-space: pre-wrap; }
+.sh-art { color: #e66c27; }
+.sh-swatch {
+  display: inline-block;
+  width: 14ch;
+  height: 0.9em;
+  vertical-align: -0.1em;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #0a1633, #1e3d6e, #8294a8, #ebae7e, #e66c27);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .term--shell, .shell-backdrop { animation: none; }
+}

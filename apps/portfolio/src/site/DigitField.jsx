@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { getTheme, subscribeTheme } from "./theme";
 
 /* --------------------------------------------------------------------------
    The digit field behind the dusk theme.
@@ -29,7 +30,7 @@ const DigitField = () => {
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas.getContext("2d");
-    const light = window.matchMedia("(prefers-color-scheme: light)");
+    const light = { get matches() { return getTheme() === "dusk"; } };
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     let raf = 0;
     let timer = 0;
@@ -94,7 +95,7 @@ const DigitField = () => {
     start();
     window.addEventListener("scroll", queue, { passive: true });
     window.addEventListener("resize", onResize);
-    light.addEventListener("change", start);
+    const unsub = subscribeTheme(start);
     reduced.addEventListener("change", start);
     if (document.fonts) document.fonts.ready.then(queue);
     return () => {
@@ -102,7 +103,7 @@ const DigitField = () => {
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("scroll", queue);
       window.removeEventListener("resize", onResize);
-      light.removeEventListener("change", start);
+      unsub();
       reduced.removeEventListener("change", start);
     };
   }, []);

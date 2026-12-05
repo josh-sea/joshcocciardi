@@ -1,7 +1,7 @@
 /* ==========================================================================
    Site chrome: Home, Projects, Contact, Tools index, /work/inbox.
 
-   Two looks, chosen by the system theme:
+   Two looks, following the device unless the header toggle picks one (theme.js):
    - Light is "Kyoto dusk": the page is one tall gradient from night navy at
      the top to sunset orange at the foot, with a faint field of digits that
      climb from 0 to 9 as the page darkens into sunset (DigitField.jsx).
@@ -131,76 +131,75 @@
 }
 .site--full { background: var(--page-full), var(--page); }
 
-@media (prefers-color-scheme: dark) {
-  .site {
-    --page-full: none;
-    --page-deep: none;
-    --foot-band: none;
-    --page: #0e0e0f;
-    --ink: #f2f0eb;
-    --ink-2: #b8b6b0;
-    --ink-3: #85837e;
-    --ink-low: #f2f0eb;
-    --ink-low-2: #b8b6b0;
-    --label: #f2f0eb;
-    --card: #161618;
-    --card-edge: #2a2a2e;
-    --card-solid: #161618;
-    --card-blur: none;
-    --card-low: #161618;
-    --card-low-edge: #2a2a2e;
-    --sunk: #1f1f22;
-    --sunk-edge: #2e2e33;
-    --rule: #26262a;
-    --key: #1b1b1d;
-    --key-ink: #f2f0eb;
-    --edge-hi: #34343a;
-    --edge-lo: #000000;
-    --key-low: #1b1b1d;
-    --key-low-ink: #f2f0eb;
-    --key-low-hi: #34343a;
-    --key-low-lo: #000000;
-    --accent: #f2f0eb;
-    --accent-hi: #ffffff;
-    --accent-lo: #9a9892;
-    --accent-ink: #0e0e0f;
-    --select: #f2f0eb;
-    --select-ink: #0e0e0f;
-    --key-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
-    --card-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
-    --hero-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
-    --term-bg: #050505;
-    --term-bar: #2a2a2d;
-    --term-edge: #2a2a2e;
-    --term-title: #c9c7c2;
-    --term-title-off: #6e6c68;
-    --term-light-off: #4a4a4e;
-    --term-ink: #e8e6e0;
-    --term-dim: #7e7c77;
-    --term-path: #b8b6b0;
-    --term-key: #e8e6e0;
-    --term-tilde: #3a3a3e;
-    --viewer-a: #3a3a3f;
-    --viewer-b: #2a2a2e;
-    --viewer-c: #1e1e21;
-    --viewer-hi: #55555c;
-    --viewer-lo: #0a0a0b;
-    --viewer-slot: #070708;
-    --lens-ring: #0a0a0b;
-    --lens-trim: #cfcdc7;
-    --lever-a: #bdbbb5;
-    --lever-b: #e8e6e0;
-    --lever-hi: #ffffff;
-    --lever-lo: #7a7873;
-    --plate: #8e8c87;
-    --paper: #e9e6df;
-    --paper-ink: #5e5a52;
-    --slide-body: #161618;
-    --puff: rgba(242, 240, 235, 0.4);
-    --spark: #3bea7a;
-    --stop-display: none;
-    --hex-display: none;
-  }
+/* The dark look. theme.js sets data-site-theme from the device or the toggle. */
+html[data-site-theme="dark"] .site {
+  --page-full: none;
+  --page-deep: none;
+  --foot-band: none;
+  --page: #0e0e0f;
+  --ink: #f2f0eb;
+  --ink-2: #b8b6b0;
+  --ink-3: #85837e;
+  --ink-low: #f2f0eb;
+  --ink-low-2: #b8b6b0;
+  --label: #f2f0eb;
+  --card: #161618;
+  --card-edge: #2a2a2e;
+  --card-solid: #161618;
+  --card-blur: none;
+  --card-low: #161618;
+  --card-low-edge: #2a2a2e;
+  --sunk: #1f1f22;
+  --sunk-edge: #2e2e33;
+  --rule: #26262a;
+  --key: #1b1b1d;
+  --key-ink: #f2f0eb;
+  --edge-hi: #34343a;
+  --edge-lo: #000000;
+  --key-low: #1b1b1d;
+  --key-low-ink: #f2f0eb;
+  --key-low-hi: #34343a;
+  --key-low-lo: #000000;
+  --accent: #f2f0eb;
+  --accent-hi: #ffffff;
+  --accent-lo: #9a9892;
+  --accent-ink: #0e0e0f;
+  --select: #f2f0eb;
+  --select-ink: #0e0e0f;
+  --key-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+  --card-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  --hero-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
+  --term-bg: #050505;
+  --term-bar: #2a2a2d;
+  --term-edge: #2a2a2e;
+  --term-title: #c9c7c2;
+  --term-title-off: #6e6c68;
+  --term-light-off: #4a4a4e;
+  --term-ink: #e8e6e0;
+  --term-dim: #7e7c77;
+  --term-path: #b8b6b0;
+  --term-key: #e8e6e0;
+  --term-tilde: #3a3a3e;
+  --viewer-a: #3a3a3f;
+  --viewer-b: #2a2a2e;
+  --viewer-c: #1e1e21;
+  --viewer-hi: #55555c;
+  --viewer-lo: #0a0a0b;
+  --viewer-slot: #070708;
+  --lens-ring: #0a0a0b;
+  --lens-trim: #cfcdc7;
+  --lever-a: #bdbbb5;
+  --lever-b: #e8e6e0;
+  --lever-hi: #ffffff;
+  --lever-lo: #7a7873;
+  --plate: #8e8c87;
+  --paper: #e9e6df;
+  --paper-ink: #5e5a52;
+  --slide-body: #161618;
+  --puff: rgba(242, 240, 235, 0.4);
+  --spark: #3bea7a;
+  --stop-display: none;
+  --hex-display: none;
 }
 
 .site *,
@@ -702,4 +701,79 @@
 
 @media (prefers-reduced-motion: reduce) {
   .site * { transition: none !important; }
+}
+
+/* ── Theme toggle (header) ────────────────────────────────────────────────── */
+
+.theme-key {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.theme-key:hover { color: var(--label); }
+.theme-key svg { display: block; }
+.header-right { display: flex; align-items: center; gap: 8px; }
+
+/* ── Window shade (theme.js) ──────────────────────────────────────────────
+   Going dark: the new page is revealed from the top down, like a shade
+   printed with the dark theme being pulled down. Going to dusk: the dark
+   page is the shade, and it rolls up out of the way. The bottom rail and
+   its pull ring ride the edge. */
+
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+html.shade-down::view-transition-new(root) { z-index: 2; animation: shade-draw 1050ms cubic-bezier(0.55, 0, 0.2, 1) both; }
+html.shade-down::view-transition-old(root) { z-index: 1; }
+html.shade-up::view-transition-old(root) { z-index: 2; animation: shade-roll 950ms cubic-bezier(0.6, 0, 0.3, 1) both; }
+html.shade-up::view-transition-new(root) { z-index: 1; }
+@keyframes shade-draw { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes shade-roll { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
+
+::view-transition-group(shade-rail) { animation: none; z-index: 3; }
+html.shade-down::view-transition-new(shade-rail) { animation: rail-down 1050ms cubic-bezier(0.55, 0, 0.2, 1) both; }
+html.shade-up::view-transition-old(shade-rail) { animation: rail-up 950ms cubic-bezier(0.6, 0, 0.3, 1) both; }
+@keyframes rail-down { from { transform: translateY(-100vh); } to { transform: none; } }
+@keyframes rail-up { from { transform: none; } to { transform: translateY(-100vh); } }
+
+/* The rail sits with its bar on the bottom edge of the screen; the cord and
+   ring hang below it, off screen, until it moves. */
+.shade-rail {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: -34px;
+  height: 48px;
+  z-index: 1000;
+  pointer-events: none;
+  view-transition-name: shade-rail;
+}
+.shade-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 14px;
+  background: linear-gradient(180deg, #d9d4cb 0%, #a8a29a 55%, #77716a 100%);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+.shade-cord { position: absolute; left: 50%; top: 14px; width: 2px; height: 18px; margin-left: -1px; background: #cfc9bf; }
+.shade-ring {
+  position: absolute;
+  left: 50%;
+  top: 30px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 50%;
+  border: 3px solid #e6e1d8;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
 }
