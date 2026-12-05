@@ -11,6 +11,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { Icon } from "../../site/ui";
+import "../../site/theme";
 import "../../site/site.css";
 
 /* Messages sent from the public /contact form. Reading, marking and deleting
