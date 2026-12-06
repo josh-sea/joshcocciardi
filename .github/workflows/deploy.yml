@@ -337,6 +337,7 @@ jobs:
         working-directory: apps/weather
         run: |
           npm ci
+          npm test
           npx expo export -p web --clear
 
       - name: Test Weather functions

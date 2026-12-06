@@ -12,6 +12,9 @@ apps/weather/
   utils/api.js               # calls /api/forecast and /api/summary
   utils/geocode.js           # place search + "where am I" (browser-safe services)
   utils/alert.js             # Alert.alert that also works on the web
+  utils/radar.js             # radar nowcast: decode, clean, motion, extrapolate
+  utils/radarSource.js       # fetches radar tiles in the browser, runs the nowcast
+  test/                      # node --test for utils/radar.js
   public/                    # index.html template, manifest.json, icons/
   functions/                 # Cloud Functions codebase "weather" (Node 22)
     index.js                 # weather-api: forecast proxy + Claude summaries
@@ -28,6 +31,13 @@ apps/weather/
 - **Place search:** [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api) straight from the browser (no key). "Beacon", "Beacon, NY" and "12508" all work. `expo-location`'s geocoder doesn't run on the web.
 - **Current location:** the browser's geolocation, named with OpenStreetMap's [Nominatim](https://nominatim.org/release-docs/latest/api/Reverse/) (one call per tap, no key). On first load the app tries quietly; if the browser says no, you get the welcome screen instead of an error.
 - **Go dark:** the "Go dark" button switches to a one-page forecast in the classic layout the app set out to rebuild: current stats, a headline, a next-hour rain graph (only when rain is due), a 24-hour conditions strip with switchable values (temp, feels-like, precip, wind, humidity, UV), the week's summary, and 8 days of temperature range bars that expand for details. It reads Pirate Weather's own `minutely`/`hourly`/`daily` summaries, shows times in the location's time zone, and adds the AI line in your chosen voice (hidden for Default). "Go light" goes back, and the choice is remembered. It lives in `components/DarkView.js`, with original line icons in `components/ConditionIcon.js`.
+- **Radar and the next-hour nowcast (Go dark, US only):** Pirate Weather has no radar, so the app builds its own the way Dark Sky described in [How Dark Sky Works](https://jackadam.github.io/2011/how-dark-sky-works/). In the browser it loads NOAA's NEXRAD base-reflectivity composite (N0Q) as map tiles from the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/ogc/) for now and every 10 minutes back to 50 minutes ago (a 3x3 block of zoom-7 tiles, about 700 km across). Each pixel's colour decodes exactly to dBZ. Then, in `utils/radar.js`:
+  1. **Clean:** drop returns under 15 dBZ (clear air, bugs, birds, clutter) and isolated specks. Dark Sky used a trained classifier for this step; this is the simple version.
+  2. **Motion:** a coarse whole-picture shift, then block matching on 60 km blocks between the last three frames, refined to sub-pixel, outliers dropped. That gives a motion field, drawn as arrows on the map.
+  3. **Extrapolate:** trace each spot backwards along the field to see what is coming. This yields projected frames for +10 to +60 minutes, and a minute-by-minute forecast for your location: the chance is the wet share of a disc that widens with lead time, and the intensity comes from Marshall-Palmer (Z = 200R^1.6).
+  4. **Check itself:** like Dark Sky, it projects the frame from 20 minutes ago forward to now and scores the overlap with what actually arrived, next to the score for "nothing moved". The page shows both.
+
+  The radar line drives the "Next hour" text and the filled graph. Pirate Weather's own minute forecast is drawn dashed beside it. The map uses OpenStreetMap's standard tiles, darkened in the canvas. Like Dark Sky's, this is image extrapolation with no physics, so storms that build or collapse within the hour will catch it out. Nothing radar-related goes through the function; tiles come straight from IEM and OSM, with no keys.
 - **Saved places and personality** stay in the browser (AsyncStorage, which is localStorage on the web).
 
 ## Keys (one-time setup)
@@ -52,6 +62,7 @@ npm run build:web    # static export to dist/
 On `localhost` the app calls the deployed `/api` on `josh-cocciardi-weather.web.app`. To use the functions emulator instead, set `EXPO_PUBLIC_API_BASE` (for example `http://127.0.0.1:5001/josh-cocciardi/us-central1/weather-api`) and give the emulator `PIRATE_WEATHER_KEY` and `ANTHROPIC_API_KEY` env vars, which the function uses when Firestore has no keys.
 
 ```sh
+cd apps/weather && npm test             # radar nowcast tests
 cd apps/weather/functions && npm ci && npm test
 ```
 
