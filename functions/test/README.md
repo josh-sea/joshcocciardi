@@ -262,3 +262,49 @@ cd functions && npm ci && cd ..
 firebase emulators:exec --only firestore --project josh-cocciardi \
   "node functions/test/narrative-pipeline.test.mjs"
 ```
+
+## Lorekeeper (`lorekeeper-*.test.mjs`)
+
+Lorekeeper is the AI Dungeon Master. Its promise is that the model tells the
+story while every number (dice, hit points, slots, gold, XP, the log) belongs
+to a deterministic engine the model can only call, never edit. Four suites
+check that promise from the inside out.
+
+`lorekeeper-pure.test.mjs`: dice, the rules engine, the hash-chained log, the
+wiki graph, the 23 DM tools (refusals roll the world back, turn order and the
+action economy hold) and the context builder, all with rigged dice so every
+number is checked by hand. No install, no network. Runs in CI.
+
+```sh
+node functions/test/lorekeeper-pure.test.mjs
+```
+
+`lorekeeper-loop.test.mjs`: the DM model's tool loop against a fake Messages
+client: the request shape, a combat turn where the model claims 40 damage and
+the engine's 9 is what lands, a refused call, parallel tool results in one
+message, and that tools never run on `max_tokens` or a refusal. Needs
+`npm --prefix functions ci`. Runs in CI.
+
+`lorekeeper-rules.test.mjs`: the Firestore and Realtime Database rules.
+Members read their campaign's sheets, log and party wiki and write nothing;
+the DM wiki, creature sheets, spend, join codes and the API key are unreadable;
+strangers see nothing. Checked by mutation: opening `wiki_dm`, letting members
+write `actors`, or dropping `lk_` from the catch-all's exclusions each fails
+cases (the last one fails 18, because the catch-all would open everything).
+
+```sh
+npm --prefix functions install --no-save @firebase/rules-unit-testing firebase
+npx firebase-tools@13 emulators:exec --only firestore,database --project lk-rules-test \
+  "node functions/test/lorekeeper-rules.test.mjs"
+```
+
+`lorekeeper-store.test.mjs`: a real turn commit through the Admin SDK: the
+turn lock, events sealed onto the head, DM facts only in `wiki_dm`, creature
+sheets only in `npcs`, creatures shown to the table as status words, commits
+refused when the lock is lost or the log moved, and a hand-edited roll
+breaking the chain.
+
+```sh
+npx firebase-tools@13 emulators:exec --only firestore --project lk-store-test \
+  "node functions/test/lorekeeper-store.test.mjs"
+```

@@ -94,6 +94,10 @@
           "destination": "/projects/casino/index.html"
         },
         {
+          "source": "/projects/lorekeeper/**",
+          "destination": "/projects/lorekeeper/index.html"
+        },
+        {
           "source": "/projects/daybook/**",
           "destination": "/projects/daybook/index.html"
         },
@@ -276,6 +280,15 @@
           ]
         },
         {
+          "source": "/projects/lorekeeper/**/*.@(js|css)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
           "source": "/projects/daybook/**/*.@(js|css)",
           "headers": [
             {
@@ -375,6 +388,11 @@
         {
           "source": "/casino",
           "destination": "/projects/casino/",
+          "type": 301
+        },
+        {
+          "source": "/lorekeeper",
+          "destination": "/projects/lorekeeper/",
           "type": 301
         },
         {

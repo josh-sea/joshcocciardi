@@ -1,0 +1,112 @@
+// Lorekeeper: a turn's commit against the Firestore emulator, through the
+// Admin SDK exactly as the callables use it.
+//
+// Proves the storage half of the promise: the turn lock keeps two turns
+// from interleaving, the log is sealed onto the previous head, a commit
+// refuses if the lock was lost or the log moved, DM facts land only in
+// wiki_dm, creature sheets only in npcs, the table sees creatures as status
+// words and never hit points, and editing a stored event breaks the chain.
+//
+//   npx firebase-tools@13 emulators:exec --only firestore --project lk-store-test \
+//     "node functions/test/lorekeeper-store.test.mjs"
+
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  console.error('FIRESTORE_EMULATOR_HOST is not set: run this under emulators:exec.');
+  process.exit(1);
+}
+
+const { initializeApp } = require('firebase-admin/app');
+initializeApp({ projectId: 'lk-store-test' });
+const S = require('../lorekeeper/store');
+const R = require('../lorekeeper/rules');
+const T = require('../lorekeeper/tools');
+const L = require('../lorekeeper/ledger');
+const dice = require('../lorekeeper/dice');
+
+let failures = 0, passes = 0;
+const ok = (name, cond, extra = '') => {
+  if (cond) { passes++; console.log(`  ok   ${name}`); }
+  else { failures++; console.log(`  FAIL ${name}${extra ? ` (${extra})` : ''}`); }
+};
+const rejects = async (name, p, re) => {
+  try { await p; ok(name, false, 'did not reject'); }
+  catch (e) { ok(name, re.test(e.message), e.message); }
+};
+
+const CID = 'storetest0123456789a';
+const scores = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
+const bram = R.createCharacter({ id: 'p1', ownerUid: 'u1', name: 'Bram', race: 'human', cls: 'fighter', scores, skills: ['athletics', 'perception'] });
+
+await S.campaignRef(CID).set({
+  name: 'Store test', memberUids: ['u1'], ownerUid: 'u1',
+  scene: { location: null, day: 1, hour: 8 }, combat: null, idCounter: 1, headSeq: 0, headHash: L.GENESIS, lock: null,
+});
+await S.sub(CID, 'actors').doc('p1').set(bram);
+
+const turn = async (turnId, faces, steps) => {
+  const data = await S.loadWorldData(CID);
+  const world = new T.World({ campaign: data.campaign, actors: data.actors, pages: data.pages, rng: faces ? dice.riggedRng(faces) : dice.seededRng(7), uid: 'u1', turnId });
+  const results = steps.map(([name, input]) => T.dispatch(world, name, input));
+  return { world, results };
+};
+
+console.log('lock:');
+ok('first turn takes the lock', (await S.acquireLock(CID, { uid: 'u1', turnId: 't1' })).ok);
+const busy = await S.acquireLock(CID, { uid: 'u2', turnId: 'tX' });
+ok('a second turn is refused while it is held', !busy.ok && busy.reason === 'busy');
+ok('an expired lock can be taken over', (await S.acquireLock(CID, { uid: 'u1', turnId: 't1', now: Date.now() + 6 * 60 * 1000 })).ok);
+// Put the lock back for t1 at the real time.
+await S.campaignRef(CID).update({ lock: { uid: 'u1', turnId: 't1', until: Date.now() + 60000 } });
+
+console.log('commit:');
+const t1 = await turn('t1', null, [
+  ['roll_check', { actor: 'Bram', skill: 'athletics', ability: null, dc: 15, advantage: 'none', reason: 'climb the mill wall' }],
+  ['record_fact', { title: 'Thornwick', kind: 'place', text: 'A mill town on the [[Grey River]].', visibility: 'party', supersedes: null, aliases: [] }],
+  ['record_fact', { title: 'Thornwick', kind: 'place', text: 'The miller pays the bandits.', visibility: 'dm', supersedes: null, aliases: [] }],
+  ['start_combat', { creatures: [{ monster: 'goblin', name: null, count: 1 }], reason: 'ambush' }],
+]);
+ok('every tool call succeeded', t1.results.every((r) => !r.isError), t1.results.map((r) => r.content).join(' | '));
+const c1 = await S.commitTurn(CID, t1.world, { turnId: 't1' });
+ok('events sealed from seq 1', c1.headSeq === t1.world.events.length && c1.events === t1.world.events.length, JSON.stringify(c1));
+
+const camp = (await S.campaignRef(CID).get()).data();
+ok('lock released by the commit', camp.lock === null);
+const events = await S.allEvents(CID);
+const v = L.verify(events);
+ok('stored log verifies', v.ok, v.problem);
+ok('campaign head matches the chain', v.head === camp.headHash && camp.headSeq === events.length);
+
+const party = (await S.sub(CID, 'wiki').doc('thornwick').get()).data();
+const dm = (await S.sub(CID, 'wiki_dm').doc('thornwick').get()).data();
+ok('party page holds only the party fact', party.facts.length === 1 && /mill town/.test(party.facts[0].text));
+ok('DM page holds only the secret', dm.facts.length === 1 && /bandits/.test(dm.facts[0].text));
+ok('facts carry the seq of the event that recorded them', party.facts[0].seq >= 1 && events.find((e) => e.seq === party.facts[0].seq)?.type === 'fact');
+ok('the secret never appears in the log', !JSON.stringify(events).includes('bandits'));
+
+const npcs = await S.sub(CID, 'npcs').get();
+ok('the goblin sheet went to npcs', npcs.size === 1 && npcs.docs[0].data().monster === 'goblin');
+ok('no creature in the members’ actors collection', (await S.sub(CID, 'actors').get()).docs.every((d) => d.data().kind === 'pc'));
+const pub = camp.public.creatures;
+ok('the table sees the goblin as a status word', pub.length === 1 && pub[0].status === 'unhurt' && !('hp' in pub[0]) && !('maxHp' in pub[0]));
+ok('whose turn it is is public', camp.public.turnOf && typeof camp.public.turnOf.name === 'string');
+
+console.log('refusals:');
+await rejects('commit without the lock is refused', S.commitTurn(CID, (await turn('t2', [10], [])).world, { turnId: 't2' }), /lost the turn lock/);
+await S.campaignRef(CID).update({ lock: { uid: 'u1', turnId: 't3', until: Date.now() + 60000 } });
+const stale = await turn('t3', [10], [['roll_check', { actor: 'Bram', skill: 'perception', ability: null, dc: 10, advantage: 'none', reason: '' }]]);
+await S.campaignRef(CID).update({ headSeq: camp.headSeq + 1 });
+await rejects('commit after the log moved is refused', S.commitTurn(CID, stale.world, { turnId: 't3' }), /log moved/);
+await S.campaignRef(CID).update({ headSeq: camp.headSeq });
+ok('a refused commit wrote no events', (await S.allEvents(CID)).length === events.length);
+
+console.log('tamper:');
+const victim = events.find((e) => e.type === 'check');
+await S.sub(CID, 'events').doc(L.docId(victim.seq)).update({ summary: victim.summary.replace(/\d+/, '20') });
+const tampered = L.verify(await S.allEvents(CID));
+ok('editing a stored roll breaks the chain at that event', !tampered.ok && tampered.at === victim.seq, JSON.stringify(tampered));
+
+console.log(`\n${passes} passed, ${failures} failed`);
+process.exit(failures ? 1 : 0);

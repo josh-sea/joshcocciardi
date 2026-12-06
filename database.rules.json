@@ -281,6 +281,16 @@
           ".validate": "!newData.exists() || (newData.hasChildren(['player1', 'player2']) && (!data.exists() || (newData.child('player1').val() === data.child('player1').val() && newData.child('player2').val() === data.child('player2').val())))"
         }
       }
+    },
+    "lorekeeper": {
+      "live": {
+        ".read": false,
+        ".write": false,
+        "$cid": {
+          ".read": "auth != null && $cid.matches(/^[A-Za-z0-9]{20}$/)",
+          ".write": false
+        }
+      }
     }
   }
 }
