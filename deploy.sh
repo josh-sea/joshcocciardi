@@ -26,6 +26,7 @@
 #   ./deploy.sh party        - Test Party Room, copy (no build), deploy hosting + Realtime Database rules
 #   ./deploy.sh swarm        - Test Swarmbreak, copy (no build), deploy hosting + Realtime Database rules
 #   ./deploy.sh casino       - Test Casino (blackjack, craps), copy (no build), deploy hosting + Realtime Database rules
+#   ./deploy.sh lorekeeper   - Test Lorekeeper, copy (no build), deploy rules + the lk* functions + hosting
 #   ./deploy.sh daybook      - Test Daybook (calendar), copy (no build), deploy hosting
 #   ./deploy.sh whistle      - Test Whistle Rig, copy (no build), deploy hosting
 #   ./deploy.sh cannon       - Test Crowd Cannon, copy (no build), deploy hosting
@@ -85,6 +86,7 @@ TOPHAT_DIR="$ROOT_DIR/apps/tophat-spears"
 PARTY_DIR="$ROOT_DIR/apps/party-room"
 SWARM_DIR="$ROOT_DIR/apps/swarmbreak"
 CASINO_DIR="$ROOT_DIR/apps/casino"
+LOREKEEPER_DIR="$ROOT_DIR/apps/lorekeeper"
 DAYBOOK_DIR="$ROOT_DIR/apps/daybook"
 WHISTLE_DIR="$ROOT_DIR/apps/whistle"
 CANNON_DIR="$ROOT_DIR/apps/crowd-cannon"
@@ -291,6 +293,34 @@ build_casino() {
     success "casino copied"
 }
 
+build_lorekeeper() {
+    # No build step. The rules engine, log and wiki run in Cloud Functions
+    # (functions/lorekeeper); the page only reads and calls them.
+    log "Testing Lorekeeper..."
+    cd "$ROOT_DIR"
+    node functions/test/lorekeeper-pure.test.mjs || fail "Lorekeeper engine tests failed"
+    if [ -d functions/node_modules ]; then
+        node functions/test/lorekeeper-loop.test.mjs || fail "Lorekeeper DM loop tests failed"
+    fi
+
+    log "Copying lorekeeper to portfolio/public/projects/lorekeeper (no build step)..."
+    mkdir -p "$PORTFOLIO_DIR/public/projects/lorekeeper"
+    rm -rf "$PORTFOLIO_DIR/public/projects/lorekeeper"/*
+    cp -r "$LOREKEEPER_DIR"/* "$PORTFOLIO_DIR/public/projects/lorekeeper/"
+    rm -f "$PORTFOLIO_DIR/public/projects/lorekeeper/README.md" \
+          "$PORTFOLIO_DIR/public/projects/lorekeeper/package.json"
+    success "lorekeeper copied"
+}
+
+deploy_lorekeeper_functions() {
+    log "Deploying Lorekeeper (lk* functions)..."
+    cd "$ROOT_DIR"
+    firebase deploy --only \
+      functions:lkCreateCampaign,functions:lkJoin,functions:lkCreateCharacter,functions:lkBegin,functions:lkTurn,functions:lkVerify,functions:lkSettings,functions:lkSetKey,functions:lkKeyStatus \
+      || fail "Lorekeeper functions deploy failed"
+    success "Lorekeeper functions deployed"
+}
+
 build_daybook() {
     # No build step. Layout, trackers, to-dos and the Skylight reader are
     # pure modules with a dependency-free suite.
@@ -411,6 +441,7 @@ deploy_hosting() {
     echo "  Party Room:     https://www.joshcocciardi.com/projects/party-room  (short link: /party)"
     echo "  Swarmbreak:     https://www.joshcocciardi.com/projects/swarmbreak  (short link: /swarm)"
     echo "  Casino:         https://www.joshcocciardi.com/projects/casino  (short link: /casino)"
+    echo "  Lorekeeper:     https://www.joshcocciardi.com/projects/lorekeeper  (short link: /lorekeeper)"
     echo "  Daybook:        https://www.joshcocciardi.com/projects/daybook  (short link: /daybook)"
     echo "  Whistle Rig:    https://www.joshcocciardi.com/projects/whistle  (short link: /whistle)"
     echo "  Crowd Cannon:   https://www.joshcocciardi.com/projects/crowd-cannon  (short link: /cannon)"
@@ -573,6 +604,7 @@ case "${1:-all}" in
         build_party
         build_swarm
         build_casino
+        build_lorekeeper
         build_daybook
         build_whistle
         build_cannon
@@ -809,6 +841,18 @@ case "${1:-all}" in
         deploy_database
         deploy_hosting
         ;;
+    lorekeeper)
+        echo "========================================"
+        echo "  Deploying Lorekeeper"
+        echo "========================================"
+        build_lorekeeper
+        build_portfolio
+        deploy_firestore
+        deploy_database
+        deploy_lorekeeper_functions
+        deploy_hosting
+        echo "  Lorekeeper:     https://www.joshcocciardi.com/projects/lorekeeper  (short link: /lorekeeper)"
+        ;;
     daybook)
         echo "========================================"
         echo "  Deploying Daybook"
@@ -835,7 +879,7 @@ case "${1:-all}" in
         ;;
     *)
         echo "Unknown command: $1"
-        echo "Usage: ./deploy.sh [all|portfolio|email|moments|collector|workbook|playball|canitwo|recipebox|psx|solra|myreadingbuddy|mise|seasonal-box|narrative-lab|gatekeeper|tophat|party|swarm|casino|daybook|whistle|cannon|roy|weather|verdict|subdomains|ezpayze|firestore|storage]"
+        echo "Usage: ./deploy.sh [all|portfolio|email|moments|collector|workbook|playball|canitwo|recipebox|psx|solra|myreadingbuddy|mise|seasonal-box|narrative-lab|gatekeeper|tophat|party|swarm|casino|lorekeeper|daybook|whistle|cannon|roy|weather|verdict|subdomains|ezpayze|firestore|storage]"
         exit 1
         ;;
 esac

@@ -263,9 +263,17 @@ jobs:
       - name: Test Crowd Cannon
         run: node apps/portfolio/test/crowd-cannon.test.mjs
 
+      # Lorekeeper: the rules engine (dice, checks, attacks, spells, dying,
+      # rests, levels), the hash-chained event log, the wiki graph, every DM
+      # tool and its rollback on refusal, the tool schemas, the context the
+      # model sees, and the page's renderer. Rigged dice, no install. The DM
+      # loop against a fake Claude API runs after the functions install below.
+      - name: Test Lorekeeper engine
+        run: node functions/test/lorekeeper-pure.test.mjs
+
       - name: Copy static apps into portfolio
         run: |
-          for app in playball canitwo recipebox psx solra disney-trivia tophat-spears party-room swarmbreak casino daybook whistle crowd-cannon; do
+          for app in playball canitwo recipebox psx solra disney-trivia tophat-spears party-room swarmbreak casino daybook whistle crowd-cannon lorekeeper; do
             mkdir -p "apps/portfolio/public/projects/$app"
             rm -rf "apps/portfolio/public/projects/$app"
             cp -r "apps/$app" "apps/portfolio/public/projects/$app"
@@ -302,6 +310,12 @@ jobs:
       - name: Install Cloud Functions dependencies
         working-directory: functions
         run: npm ci
+
+      # Lorekeeper's DM tool loop driven by a scripted fake of the Claude
+      # API: request shape, tool results, refusals, truncation, and that the
+      # model's claims never reach the sheets. No key, no network.
+      - name: Test Lorekeeper DM loop
+        run: node functions/test/lorekeeper-loop.test.mjs
 
       # EzPayze: unit tests (schedule, plans, wording, tokens, billing), then
       # build its functions codebase and web app. Rules and end-to-end suites

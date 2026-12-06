@@ -1,0 +1,9 @@
+{
+  "name": "lorekeeper",
+  "private": true,
+  "type": "module",
+  "description": "Lorekeeper's page. Lets node load the pure modules (options, render) as ES modules for the tests.",
+  "scripts": {
+    "test": "node ../../functions/test/lorekeeper-pure.test.mjs"
+  }
+}
