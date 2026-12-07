@@ -1,8 +1,8 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, useWindowDimensions } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Platform, ActivityIndicator, useWindowDimensions } from 'react-native';
 import Svg, { Path, Line } from 'react-native-svg';
 import ConditionIcon from './ConditionIcon';
-import RadarMap from './RadarMap';
+import WeatherMap from './WeatherMap';
 import useRadar from '../utils/useRadar';
 
 // "Go dark": a single-page forecast in the classic layout this app was meant
@@ -225,7 +225,13 @@ const DarkView = ({
   const weekHigh = Math.max(...days.map((d) => d.temperatureHigh ?? d.temperatureMax));
   const headline = weatherData.hourly?.summary || weatherData.minutely?.summary || '';
   const nextHour = radarData ? radarData.result.summary : weatherData.minutely?.summary;
-  const mapWidth = Math.min(contentWidth, 560);
+  // The map runs the full width of the page (inside any scrollbar).
+  const scrollRef = useRef(null);
+  const [pageWidth, setPageWidth] = useState(width);
+  const measure = () => {
+    const node = scrollRef.current?.getScrollableNode?.();
+    setPageWidth(node?.clientWidth || width);
+  };
   const metricDef = HOURLY_METRICS.find((m) => m.id === metric) || HOURLY_METRICS[0];
   const uv = r(c.uvIndex);
 
@@ -258,7 +264,7 @@ const DarkView = ({
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView ref={scrollRef} onLayout={measure} contentContainerStyle={styles.scroll}>
         {/* Current stats */}
         <View style={styles.stats}>
           <Stat label="Wind" value={`${r(c.windSpeed)} mph`} extra={
@@ -339,27 +345,27 @@ const DarkView = ({
           ))}
         </ScrollView>
 
-        {/* Radar */}
-        {radar.supported && (
-          <View style={styles.radar}>
-            <Text style={styles.sectionTitle}>Radar</Text>
-            {radar.status === 'loading' && !radarData && <ActivityIndicator style={styles.radarSpinner} color={INK} />}
-            {radar.status === 'error' && <Text style={styles.radarNote}>Radar is unavailable right now.</Text>}
-            {radarData && (
-              <>
-                <Text style={styles.radarNote}>
-                  {radarData.result.movement ? `${radarData.result.movement.text}.` : 'No precipitation in range.'}
-                </Text>
-                <RadarMap radar={radarData} width={mapWidth} tz={tz} />
-                {!!radarData.result.skill && (
-                  <Text style={styles.radarFine}>
-                    {`Self-check: projecting the radar from ${radarData.result.skill.minutes} minutes ago forward overlapped what radar shows now by ${r(radarData.result.skill.model * 100)}% (${r(radarData.result.skill.persistence * 100)}% if nothing had moved).`}
-                  </Text>
-                )}
-                <Text style={styles.radarFine}>
-                  Radar: NOAA NEXRAD via Iowa Environmental Mesonet. Map © OpenStreetMap contributors. The projection extrapolates motion only; storms that grow or fade will differ.
-                </Text>
-              </>
+        {/* Map */}
+        {Platform.OS === 'web' && (
+          <View style={styles.mapSection}>
+            {!!radarData && (
+              <Text style={styles.radarNote}>
+                {radarData.result.movement ? `${radarData.result.movement.text}.` : 'No precipitation on radar nearby.'}
+              </Text>
+            )}
+            <View style={{ width: pageWidth, alignSelf: 'center' }}>
+              <WeatherMap
+                lat={location.latitude}
+                lon={location.longitude}
+                radar={radarData}
+                tz={tz}
+                width={pageWidth}
+              />
+            </View>
+            {!!radarData?.result.skill && (
+              <Text style={styles.radarFine}>
+                {`Self-check: projecting the radar from ${radarData.result.skill.minutes} minutes ago forward overlapped what radar shows now by ${r(radarData.result.skill.model * 100)}% (${r(radarData.result.skill.persistence * 100)}% if nothing had moved). Projections extrapolate motion only; storms that grow or fade will differ.`}
+              </Text>
             )}
           </View>
         )}
@@ -467,9 +473,7 @@ const styles = StyleSheet.create({
   detailValue: { fontSize: 15, color: INK, marginTop: 2 },
 
   chartKey: { fontSize: 11, color: MUTED, marginTop: 4 },
-  radar: { marginTop: 34, alignItems: 'center' },
-  sectionTitle: { fontSize: 13, fontWeight: '600', color: MUTED, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6 },
-  radarSpinner: { marginVertical: 30 },
+  mapSection: { marginTop: 30, alignItems: 'center' },
   radarNote: { fontSize: 15, color: INK, textAlign: 'center', marginBottom: 12, maxWidth: 560 },
   radarFine: { fontSize: 11, color: MUTED, textAlign: 'center', marginTop: 8, maxWidth: 560, lineHeight: 16 },
   footer: { textAlign: 'center', color: MUTED, fontSize: 12, marginTop: 30 },
