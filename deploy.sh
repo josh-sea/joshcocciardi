@@ -32,7 +32,7 @@
 #   ./deploy.sh cannon       - Test Crowd Cannon, copy (no build), deploy hosting
 #   ./deploy.sh roy          - Export the Roy web build, deploy its hosting site, functions, and Realtime Database rules
 #   ./deploy.sh subdomains   - Copy the static apps, build the portfolio, deploy every <app>.joshcocciardi.com site
-#   ./deploy.sh weather      - Test + export the Weather web build, deploy its hosting site, functions, and Firestore rules
+#   ./deploy.sh weather      - Test + export Weather and notlight sky, deploy both hosting sites, functions, and Firestore rules
 #   ./deploy.sh verdict      - Test + export the Verdict web build, deploy its hosting site, functions, and Firestore rules
 #
 # Apps live in:
@@ -541,10 +541,13 @@ deploy_weather() {
     cd "$ROOT_DIR/apps/weather"
     npm ci || fail "Weather install failed"
     npx expo export -p web --clear || fail "Weather web export failed"
+    npm run build:notlightsky || fail "notlight sky web export failed"
     cd "$ROOT_DIR"
     firebase hosting:sites:get josh-cocciardi-weather >/dev/null 2>&1 || firebase hosting:sites:create josh-cocciardi-weather
-    firebase deploy --only hosting:weather,functions:weather,firestore:rules || fail "Weather deploy failed"
+    firebase hosting:sites:get josh-cocciardi-notlightsky >/dev/null 2>&1 || firebase hosting:sites:create josh-cocciardi-notlightsky
+    firebase deploy --only hosting:weather,hosting:notlightsky,functions:weather,firestore:rules || fail "Weather deploy failed"
     success "Weather deployed → https://josh-cocciardi-weather.web.app"
+    success "notlight sky deployed → https://josh-cocciardi-notlightsky.web.app"
 }
 
 # Apps on their own subdomains. Each target in firebase.json is its own

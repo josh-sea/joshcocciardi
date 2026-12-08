@@ -42,3 +42,6 @@ yarn-error.*
 
 #goose dev tool
 .goose/
+
+# notlight sky build (npm run build:notlightsky)
+dist-notlightsky/

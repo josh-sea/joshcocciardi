@@ -31,6 +31,9 @@
 #   - weather    → josh-cocciardi-weather.web.app (apps/weather/dist, the Expo
 #                   web export), deployed in its own step with its own
 #                   functions codebase (weather-api holds the API keys).
+#   - notlightsky → josh-cocciardi-notlightsky.web.app (apps/weather/dist-notlightsky,
+#                   the same app built as notlight sky), deployed with Weather
+#                   and sharing its weather-api function.
 #   - verdict    → josh-cocciardi-verdict.web.app (apps/verdict/dist, the Expo
 #                   web export), deployed in its own step with its own
 #                   functions codebase (TMDB proxy and friend fan-out).
@@ -353,6 +356,7 @@ jobs:
           npm ci
           npm test
           npx expo export -p web --clear
+          npm run build:notlightsky
 
       - name: Test Weather functions
         working-directory: apps/weather/functions
@@ -420,7 +424,9 @@ jobs:
         run: |
           npx firebase-tools@13 hosting:sites:get josh-cocciardi-weather --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
             || npx firebase-tools@13 hosting:sites:create josh-cocciardi-weather --project josh-cocciardi --non-interactive
-          npx firebase-tools@13 deploy --only hosting:weather,functions:weather --project josh-cocciardi --non-interactive --force
+          npx firebase-tools@13 hosting:sites:get josh-cocciardi-notlightsky --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
+            || npx firebase-tools@13 hosting:sites:create josh-cocciardi-notlightsky --project josh-cocciardi --non-interactive
+          npx firebase-tools@13 deploy --only hosting:weather,hosting:notlightsky,functions:weather --project josh-cocciardi --non-interactive --force
 
       # Creates the Hosting site the first time.
       - name: Deploy Verdict

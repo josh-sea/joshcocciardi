@@ -10,7 +10,8 @@ import {
   FlatList,
   ActivityIndicator,
   RefreshControl,
-  Platform
+  Platform,
+  Linking
 } from 'react-native';
 import * as Location from 'expo-location';
 import alert from '../utils/alert';
@@ -19,6 +20,7 @@ import { reverseGeocode } from '../utils/geocode';
 import { useLocationSearch } from './useLocationSearch';
 import LocationSearchForm from './LocationSearchForm';
 import DarkView from './DarkView';
+import { NOTLIGHT, NOTLIGHT_URL } from '../utils/flavor';
 import { StorageUtils } from './StorageUtils';
 
 /**
@@ -361,7 +363,6 @@ const Weather = () => {
   const [selectedMetric, setSelectedMetric] = useState('temperature');
   const [metricSelectorVisible, setMetricSelectorVisible] = useState(false);
   const [storageInitialized, setStorageInitialized] = useState(false);
-  const [viewMode, setViewMode] = useState('classic');
 
   // Which place and voice the summaries on screen belong to, so an answer
   // that arrives after the user moved on is dropped instead of shown.
@@ -757,18 +758,11 @@ const Weather = () => {
         console.log('Initializing storage...');
         
         // Load saved data from storage
-        const [savedPersonality, savedLocationsList, lastLocation, savedViewMode] = await Promise.all([
+        const [savedPersonality, savedLocationsList, lastLocation] = await Promise.all([
           StorageUtils.loadPersonality(),
           StorageUtils.loadLocations(),
-          StorageUtils.loadLastSelectedLocation(),
-          StorageUtils.loadViewMode()
+          StorageUtils.loadLastSelectedLocation()
         ]);
-
-        // The dark view's AI line is the "now" summary.
-        if (savedViewMode === 'dark') {
-          setViewMode('dark');
-          setSelectedTimeframe('now');
-        }
 
         // Set loaded personality
         if (savedPersonality) {
@@ -1240,12 +1234,6 @@ const Weather = () => {
     return <View style={styles.centerContainer}><Text>Loading...</Text></View>;
   }
 
-  const changeViewMode = (mode) => {
-    setViewMode(mode);
-    if (mode === 'dark') setSelectedTimeframe('now');
-    StorageUtils.saveViewMode(mode);
-  };
-
   // Shared by both layouts.
   const sheets = (
     <>
@@ -1279,7 +1267,9 @@ const Weather = () => {
     </>
   );
 
-  if (viewMode === 'dark') {
+  // notlight sky is this same app built to show only the one-page view (its
+  // AI line is the "now" summary, which is the default timeframe).
+  if (NOTLIGHT) {
     return (
       <View style={styles.container}>
         <DarkView
@@ -1294,7 +1284,6 @@ const Weather = () => {
           onUseCurrentLocation={() => handleSelectLocation({ type: 'current' })}
           onChooseLocation={() => setLocationModalVisible(true)}
           onOpenSettings={() => setSettingsModalVisible(true)}
-          onExit={() => changeViewMode('classic')}
         />
         {sheets}
       </View>
@@ -1324,13 +1313,16 @@ const Weather = () => {
               <Text style={styles.locationText}>{selectedLocation.name}</Text>
             </View>
             
-            <TouchableOpacity
-              style={styles.goDarkButton}
-              onPress={() => changeViewMode('dark')}
-              accessibilityLabel="Switch to the dark view"
-            >
-              <Text style={styles.goDarkButtonText}>Go dark</Text>
-            </TouchableOpacity>
+            {/* The radar, nowcast and map live on their own site now. */}
+            {Platform.OS === 'web' && (
+              <TouchableOpacity
+                style={styles.goDarkButton}
+                onPress={() => Linking.openURL(NOTLIGHT_URL)}
+                accessibilityLabel="Open notlight sky, the radar and map site"
+              >
+                <Text style={styles.goDarkButtonText}>notlight sky ↗</Text>
+              </TouchableOpacity>
+            )}
             {/* Pull to refresh doesn't exist in a desktop browser */}
             {Platform.OS === 'web' && (
               <TouchableOpacity
