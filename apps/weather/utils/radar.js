@@ -421,6 +421,48 @@ export const csi = (forecast, actual) => {
   return d ? hits / d : null;
 };
 
+// ── Storm cells ─────────────────────────────────────────────────────────────
+// Where to draw motion arrows: connected areas of heavier echo (30+ dBZ),
+// split into ~50 km pieces so a long line of storms gets several arrows.
+export const stormCells = (idx, size = SIZE, { minDbz = 30, minPixels = 25, piece = 48, max = 80 } = {}) => {
+  const thr = Math.ceil((minDbz + 32.5) / 0.5);
+  const label = new Int32Array(idx.length).fill(-1);
+  const stack = new Int32Array(idx.length);
+  const parts = new Map();
+  let comp = 0;
+  for (let start = 0; start < idx.length; start += 1) {
+    if (idx[start] < thr || label[start] !== -1) continue;
+    let top = 0;
+    stack[top++] = start;
+    label[start] = comp;
+    while (top) {
+      const i = stack[--top];
+      const x = i % size;
+      const y = (i / size) | 0;
+      const key = `${comp}:${Math.floor(x / piece)}:${Math.floor(y / piece)}`;
+      const p = parts.get(key) || { sx: 0, sy: 0, n: 0, peak: 0 };
+      p.sx += x;
+      p.sy += y;
+      p.n += 1;
+      p.peak = Math.max(p.peak, idx[i]);
+      parts.set(key, p);
+      const next = [x > 0 ? i - 1 : -1, x < size - 1 ? i + 1 : -1, y > 0 ? i - size : -1, y < size - 1 ? i + size : -1];
+      for (const j of next) {
+        if (j >= 0 && label[j] === -1 && idx[j] >= thr) {
+          label[j] = comp;
+          stack[top++] = j;
+        }
+      }
+    }
+    comp += 1;
+  }
+  return [...parts.values()]
+    .filter((p) => p.n >= minPixels)
+    .sort((a, b) => b.n - a.n)
+    .slice(0, max)
+    .map((p) => ({ x: p.sx / p.n, y: p.sy / p.n, pixels: p.n, maxDbz: indexToDbz(p.peak) }));
+};
+
 // ── Words ───────────────────────────────────────────────────────────────────
 const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
 // Pixel motion (x east, y south) → "moving northeast at 31 mph".
@@ -494,6 +536,7 @@ export const nowcast = (frames, px, py, metresPerPx, { horizon = 60, size = SIZE
     minutes,
     summary: describeNextHour(minutes, noun),
     skill,
+    cells: motion ? stormCells(latest.idx, size) : [],
     latest: latest.idx,
   };
 };

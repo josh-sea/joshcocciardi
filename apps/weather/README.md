@@ -14,6 +14,8 @@ apps/weather/
   utils/alert.js             # Alert.alert that also works on the web
   utils/radar.js             # radar nowcast: decode, clean, motion, extrapolate
   utils/radarSource.js       # fetches radar tiles in the browser, runs the nowcast
+  utils/mapLayers.js         # map tiles, recoloured radar, projected frames, gridded layers
+  components/WeatherMap.js   # the interactive map (toolbar, canvas, timeline, legend)
   test/                      # node --test for utils/radar.js
   public/                    # index.html template, manifest.json, icons/
   functions/                 # Cloud Functions codebase "weather" (Node 22)
@@ -37,7 +39,9 @@ apps/weather/
   3. **Extrapolate:** trace each spot backwards along the field to see what is coming. This yields projected frames for +10 to +60 minutes, and a minute-by-minute forecast for your location: the chance is the wet share of a disc that widens with lead time, and the intensity comes from Marshall-Palmer (Z = 200R^1.6).
   4. **Check itself:** like Dark Sky, it projects the frame from 20 minutes ago forward to now and scores the overlap with what actually arrived, next to the score for "nothing moved". The page shows both.
 
-  The radar line drives the "Next hour" text and the filled graph. Pirate Weather's own minute forecast is drawn dashed beside it. The map uses OpenStreetMap's standard tiles, darkened in the canvas. Like Dark Sky's, this is image extrapolation with no physics, so storms that build or collapse within the hour will catch it out. Nothing radar-related goes through the function; tiles come straight from IEM and OSM, with no keys.
+  **The map** (`components/WeatherMap.js`) runs the full width of the page, like the original. Its toolbar has a layer menu (Precipitation Radar, Temperature, Feels Like, Wind Speed, Cloud Cover), a time menu, back / Now / forward and play buttons, and a Light / Dark map switch (remembered). The map pans by dragging and zooms with +/−, the scroll wheel or a double-click (zooms 4 to 10), and ◎ recentres it. The "i" button opens a legend. On radar, the timeline runs from 2 hours ago (IEM's timestamped archive frames) through now to +60 minutes projected. The projected frames are computed for whatever is on screen, at any zoom, and an arrow on each storm cell moves with it. The other layers are Open-Meteo's hourly model values from 3 hours ago to a day ahead, fetched in one request for a grid of points across the view and blended into a colour field with values (and wind arrows) on top. They work anywhere in the world; radar is US only.
+
+  The radar line drives the "Next hour" text and the filled graph. Pirate Weather's own minute forecast is drawn dashed beside it. The basemap is OpenStreetMap's standard tiles, toned light or dark in the canvas. Like Dark Sky's, this is image extrapolation with no physics, so storms that build or collapse within the hour will catch it out. Nothing map-related goes through the function; tiles and grid values come straight from IEM, OSM and Open-Meteo, with no keys.
 - **Saved places and personality** stay in the browser (AsyncStorage, which is localStorage on the web).
 
 ## Keys (one-time setup)

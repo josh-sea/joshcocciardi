@@ -77,3 +77,14 @@ test('geometry and rain rates are sane', () => {
   const r30 = dbzToInchesPerHour(30);
   assert.ok(r30 > 0.08 && r30 < 0.12, `30 dBZ = ${r30} in/hr`);
 });
+
+test('storm cells: one arrow per compact cell, several along a long line', async () => {
+  const { stormCells } = await import('../utils/radar.js');
+  const cells = stormCells(storm(300, 300, 30));
+  assert.ok(cells.length >= 1 && cells.length <= 4, `cells ${cells.length}`);
+  const line = new Uint8Array(SIZE * SIZE);
+  for (let y = 380; y < 392; y += 1) for (let x = 100; x < 600; x += 1) line[y * SIZE + x] = 150; // 42.5 dBZ
+  const pieces = stormCells(line);
+  assert.ok(pieces.length >= 9, `line pieces ${pieces.length}`);
+  assert.equal(stormCells(new Uint8Array(SIZE * SIZE)).length, 0);
+});
