@@ -1,11 +1,12 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Platform, ActivityIndicator, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Platform, ActivityIndicator, Linking, useWindowDimensions } from 'react-native';
 import Svg, { Path, Line } from 'react-native-svg';
 import ConditionIcon from './ConditionIcon';
 import WeatherMap from './WeatherMap';
+import { WEATHER_URL } from '../utils/flavor';
 import useRadar from '../utils/useRadar';
 
-// "Go dark": a single-page forecast in the classic layout this app was meant
+// notlight sky: a single-page forecast in the classic layout this app was meant
 // to rebuild. Everything here reads Pirate Weather's own fields (minutely,
 // hourly, daily and their summaries); times are shown in the location's own
 // time zone.
@@ -187,7 +188,6 @@ const DarkView = ({
   onUseCurrentLocation,
   onChooseLocation,
   onOpenSettings,
-  onExit,
 }) => {
   const { width } = useWindowDimensions();
   const [metric, setMetric] = useState('temp');
@@ -240,6 +240,11 @@ const DarkView = ({
       {/* Top bar */}
       <View style={styles.topBar}>
         <View style={styles.topInner}>
+          {width >= 560 && (
+            <Text style={styles.wordmark} accessibilityRole="header">
+              notlight<Text style={styles.wordmarkSky}> sky</Text>
+            </Text>
+          )}
           <TouchableOpacity
             style={styles.iconButton}
             onPress={onUseCurrentLocation}
@@ -257,9 +262,6 @@ const DarkView = ({
           </TouchableOpacity>
           <TouchableOpacity style={styles.iconButton} onPress={onOpenSettings} accessibilityLabel="Settings">
             <Text style={styles.topGlyph}>☰</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.lightButton} onPress={onExit} accessibilityLabel="Go back to the classic view">
-            <Text style={styles.lightButtonText}>Go light</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -387,7 +389,12 @@ const DarkView = ({
           ))}
         </View>
 
-        <Text style={styles.footer}>Forecast data from Pirate Weather</Text>
+        <Text style={styles.footer}>
+          {'notlight sky · Forecast data from Pirate Weather · '}
+          <Text style={styles.footerLink} onPress={() => Linking.openURL(WEATHER_URL)}>
+            Just the forecast, in plain words ↗
+          </Text>
+        </Text>
       </ScrollView>
     </View>
   );
@@ -411,8 +418,9 @@ const styles = StyleSheet.create({
   searchPill: { flex: 1, minWidth: 0, height: 36, borderRadius: 18, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginRight: 8 },
   searchText: { flex: 1, fontSize: 16, color: INK, textAlign: 'center' },
   searchGlyph: { fontSize: 18, color: INK, marginLeft: 6 },
-  lightButton: { height: 36, borderRadius: 6, backgroundColor: INK, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
-  lightButtonText: { color: '#fff', fontWeight: '600', fontSize: 13 },
+  wordmark: { fontSize: 19, fontWeight: '800', color: INK, letterSpacing: -0.5, marginRight: 4 },
+  wordmarkSky: { fontWeight: '300', color: '#6a5acd' },
+  footerLink: { color: '#4a6fa5', textDecorationLine: 'underline' },
 
   scroll: { paddingHorizontal: 16, paddingBottom: 40, width: '100%', maxWidth: 900, alignSelf: 'center' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingVertical: 12 },

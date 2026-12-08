@@ -25,8 +25,12 @@ const FORECAST_TTL_MS = 10 * 60 * 1000;
 const SUMMARY_TTL_MS = 30 * 60 * 1000;
 const KEYS_TTL_MS = 5 * 60 * 1000;
 
+// Weather and notlight sky (the same app, two sites) on their Firebase and
+// joshcocciardi.com addresses. Same-origin /api calls don't need this; it's
+// for local dev and anything calling across sites.
 const ALLOWED_ORIGINS = [
-  /^https:\/\/josh-cocciardi-weather\.(web\.app|firebaseapp\.com)$/,
+  /^https:\/\/josh-cocciardi-(weather|notlightsky)\.(web\.app|firebaseapp\.com)$/,
+  /^https:\/\/(weather|notlightsky)\.joshcocciardi\.com$/,
   /^http:\/\/localhost(:\d+)?$/,
 ];
 
