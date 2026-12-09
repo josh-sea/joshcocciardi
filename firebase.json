@@ -416,6 +416,11 @@
           "type": 301
         },
         {
+          "source": "/cambo",
+          "destination": "/projects/cambo/",
+          "type": 301
+        },
+        {
           "source": "/party",
           "destination": "/projects/party-room/",
           "type": 301
