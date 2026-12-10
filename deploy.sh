@@ -28,6 +28,7 @@
 #   ./deploy.sh casino       - Test Casino (blackjack, craps), copy (no build), deploy hosting + Realtime Database rules
 #   ./deploy.sh daybook      - Test Daybook (calendar), copy (no build), deploy hosting
 #   ./deploy.sh whistle      - Test Whistle Rig, copy (no build), deploy hosting
+#   ./deploy.sh bubbles      - Test Face Bubbles, copy (no build), deploy hosting + Realtime Database rules
 #   ./deploy.sh roy          - Export the Roy web build, deploy its hosting site, functions, and Realtime Database rules
 #   ./deploy.sh subdomains   - Copy the static apps, build the portfolio, deploy every <app>.joshcocciardi.com site
 #   ./deploy.sh weather      - Test + export the Weather web build, deploy its hosting site, functions, and Firestore rules
@@ -59,6 +60,8 @@
 #                       → served at /projects/daybook
 #   apps/whistle/       - Whistle Rig: whistle a melody, hear it on guitar and more (static, local storage)
 #                       → served at /projects/whistle
+#   apps/face-bubbles/  - Face Bubbles: pop bubbles with your face, alone or with friends (static, Realtime Database + WebRTC)
+#                       → served at /projects/face-bubbles
 #
 # Hosting is multi-site: the "portfolio" target deploys apps/portfolio/build/
 # (all sub-apps are built into apps/portfolio/public/ before portfolio builds),
@@ -84,6 +87,7 @@ SWARM_DIR="$ROOT_DIR/apps/swarmbreak"
 CASINO_DIR="$ROOT_DIR/apps/casino"
 DAYBOOK_DIR="$ROOT_DIR/apps/daybook"
 WHISTLE_DIR="$ROOT_DIR/apps/whistle"
+BUBBLES_DIR="$ROOT_DIR/apps/face-bubbles"
 WORKBOOK_DIR="$ROOT_DIR/apps/workbook"
 GATEKEEPER_DIR="$ROOT_DIR/apps/gatekeeper/app"
 
@@ -319,6 +323,23 @@ build_whistle() {
     success "whistle copied"
 }
 
+build_bubbles() {
+    # No build step. The round, rooms and rankings are pure modules with a
+    # dependency-free suite. The rules have an emulator suite of their own
+    # (functions/test/bubbles-rules.test.mjs).
+    log "Testing Face Bubbles..."
+    cd "$ROOT_DIR"
+    node apps/portfolio/test/face-bubbles.test.mjs || fail "Face Bubbles tests failed"
+
+    log "Copying face-bubbles to portfolio/public/projects/face-bubbles (no build step)..."
+    mkdir -p "$PORTFOLIO_DIR/public/projects/face-bubbles"
+    rm -rf "$PORTFOLIO_DIR/public/projects/face-bubbles"/*
+    cp -r "$BUBBLES_DIR"/* "$PORTFOLIO_DIR/public/projects/face-bubbles/"
+    rm -f "$PORTFOLIO_DIR/public/projects/face-bubbles/README.md" \
+          "$PORTFOLIO_DIR/public/projects/face-bubbles/package.json"
+    success "face-bubbles copied"
+}
+
 build_portfolio() {
     # Swing Coach ships as a single static page inside public/, with its swing
     # geometry inlined. The suite lifts that engine out of the page and runs
@@ -393,6 +414,7 @@ deploy_hosting() {
     echo "  Casino:         https://www.joshcocciardi.com/projects/casino  (short link: /casino)"
     echo "  Daybook:        https://www.joshcocciardi.com/projects/daybook  (short link: /daybook)"
     echo "  Whistle Rig:    https://www.joshcocciardi.com/projects/whistle  (short link: /whistle)"
+    echo "  Face Bubbles:   https://www.joshcocciardi.com/projects/face-bubbles  (short link: /bubbles)"
     echo "  Camboy:         https://www.joshcocciardi.com/projects/camboy  (Sweat Boy, Boulder Smash, Dark Hat, Conway's DOOM)"
     echo "  Camboku:        https://www.joshcocciardi.com/projects/camboku  (short link: /camboku)"
     echo "  Meal Planner:   https://www.joshcocciardi.com/tools/meal-planner"
@@ -554,6 +576,7 @@ case "${1:-all}" in
         build_casino
         build_daybook
         build_whistle
+        build_bubbles
         build_workbook
         build_portfolio
         deploy_firestore
@@ -803,9 +826,18 @@ case "${1:-all}" in
         build_portfolio
         deploy_hosting
         ;;
+    bubbles)
+        echo "========================================"
+        echo "  Deploying Face Bubbles"
+        echo "========================================"
+        build_bubbles
+        build_portfolio
+        deploy_database
+        deploy_hosting
+        ;;
     *)
         echo "Unknown command: $1"
-        echo "Usage: ./deploy.sh [all|portfolio|email|moments|collector|workbook|playball|canitwo|recipebox|psx|solra|myreadingbuddy|mise|seasonal-box|narrative-lab|gatekeeper|tophat|party|swarm|casino|daybook|whistle|roy|weather|verdict|subdomains|ezpayze|firestore|storage]"
+        echo "Usage: ./deploy.sh [all|portfolio|email|moments|collector|workbook|playball|canitwo|recipebox|psx|solra|myreadingbuddy|mise|seasonal-box|narrative-lab|gatekeeper|tophat|party|swarm|casino|daybook|whistle|bubbles|roy|weather|verdict|subdomains|ezpayze|firestore|storage]"
         exit 1
         ;;
 esac
