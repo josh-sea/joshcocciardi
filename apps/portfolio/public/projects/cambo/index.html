@@ -188,6 +188,61 @@ body {
 .sheet audio { width: 100%; margin: 12px 0; }
 .sheet .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
 .sheet a.tbtn { text-decoration: none; display: inline-block; }
+.tbtn.dark { background: #3a2414; color: #fbf4ea; box-shadow: 0 2px 0 #1d0f06, 0 3px 6px rgba(60, 35, 10, 0.25); }
+.tbtn:disabled { opacity: 0.5; cursor: default; }
+.sheet .row.left { justify-content: flex-start; flex-wrap: wrap; }
+
+/* ---------- sound lab (Strudel) ---------- */
+.sheet.lab { max-width: 1000px; height: min(88vh, 760px); display: flex; flex-direction: column; padding: 20px 22px 16px; gap: 10px; }
+.labhead { display: flex; align-items: center; gap: 14px; }
+.labhead h2 { margin: 0; }
+.tabs { display: flex; gap: 4px; background: rgba(90, 60, 35, 0.1); padding: 3px; border-radius: 14px; }
+.tabs button { border: none; background: none; font-family: inherit; font-size: 14px; font-weight: 600; color: #6b4a2c; padding: 6px 14px; border-radius: 11px; cursor: pointer; }
+.tabs button.on { background: #fbf4ea; color: #3a2414; box-shadow: 0 1px 3px rgba(60, 35, 10, 0.2); }
+.labhead .x { margin-left: auto; border: none; background: none; font-size: 26px; line-height: 1; color: #6b4a2c; cursor: pointer; padding: 0 4px; }
+.labstatus { font-size: 13px !important; color: #8a6a4a !important; min-height: 18px; }
+.labstatus.err { color: #b42318 !important; }
+.labbody { flex: 1; min-height: 0; display: flex; }
+.labbody section { flex: 1; min-height: 0; min-width: 0; display: flex; gap: 14px; }
+.labbody section[hidden] { display: none; }
+.libleft { flex: 1.1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.libbar { display: flex; gap: 8px; }
+.lab input, .lab select, .lab textarea { font-family: inherit; font-size: 14px; color: #3a2414; background: #fff; border: 1.5px solid rgba(90, 60, 35, 0.25); border-radius: 10px; padding: 7px 10px; outline: none; }
+.lab input:focus, .lab select:focus, .lab textarea:focus { border-color: #b8813f; }
+.libbar input { flex: 1; min-width: 0; }
+.libbar select { flex: 0 1 auto; min-width: 0; max-width: 50%; }
+.liblist { flex: 1; overflow: auto; border: 1.5px solid rgba(90, 60, 35, 0.15); border-radius: 12px; background: #fff; padding: 4px; }
+.liblist h4 { font-size: 11px; letter-spacing: 0.6px; text-transform: uppercase; color: #9a7a5a; padding: 8px 8px 4px; position: sticky; top: -4px; background: #fff; }
+.liblist button { display: flex; width: 100%; align-items: center; gap: 8px; border: none; background: none; text-align: left; font-family: system-ui, sans-serif; font-size: 14px; color: #3a2414; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.liblist button:hover { background: #f6ecdf; }
+.liblist button.on { background: #3a2414; color: #fbf4ea; }
+.liblist button small { margin-left: auto; opacity: 0.55; font-size: 12px; }
+.liblist .more { font-size: 12px; color: #9a7a5a; padding: 8px; font-family: system-ui, sans-serif; }
+.libpick { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; background: rgba(90, 60, 35, 0.06); border-radius: 14px; padding: 16px; overflow: auto; }
+.libpick > * { flex-shrink: 0; }
+.libpick h3 { margin: 0; font-size: 20px; word-break: break-word; }
+.libpick .muted { font-size: 13px; color: #8a6a4a; font-family: system-ui, sans-serif; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { min-width: 34px; border: 1.5px solid rgba(90, 60, 35, 0.25); background: #fff; border-radius: 9px; padding: 5px 8px; font-family: inherit; font-size: 13px; cursor: pointer; color: #3a2414; }
+.chips button.on { background: #3a2414; color: #fbf4ea; border-color: #3a2414; }
+.codeline { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; background: #2a1a10; color: #ffcf8a; border-radius: 10px; padding: 10px 12px; word-break: break-all; user-select: text; -webkit-user-select: text; }
+.studio { flex-direction: column; }
+.studiobar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.studiobar a { font-size: 13px; color: #8a5a2a; margin-left: auto; font-family: system-ui, sans-serif; }
+.lab textarea { flex: 1; min-height: 140px; resize: none; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 14px; line-height: 1.55; background: #2a1a10; color: #ffe3bd; border-color: #2a1a10; padding: 12px 14px; tab-size: 2; user-select: text; -webkit-user-select: text; }
+.studioctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: #6b4a2c; font-family: system-ui, sans-serif; }
+.studioctl kbd { font-family: inherit; background: rgba(90, 60, 35, 0.12); padding: 1px 6px; border-radius: 5px; font-size: 12px; }
+.sendbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1.5px solid rgba(90, 60, 35, 0.12); padding-top: 12px; }
+.sendbar label { font-size: 14px; font-weight: 600; }
+.sendbar .credit { margin-left: auto; font-size: 11px; color: #9a7a5a; font-family: system-ui, sans-serif; }
+.sendbar .credit a { color: inherit; }
+@media (max-width: 720px) {
+  .sheet.lab { height: 92vh; padding: 14px; }
+  #tab-lib { flex-direction: column; }
+  .libleft { flex: 1 1 40%; min-height: 150px; }
+  .libpick { flex: 1 1 55%; padding: 12px; }
+  .sendbar .credit { margin-left: 0; width: 100%; }
+}
 .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #3a2414; color: #fbf4ea; padding: 9px 16px; border-radius: 18px; font-size: 13px; opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 120; max-width: 90vw; text-align: center; }
 .toast.show { opacity: 1; }
 </style>
@@ -247,6 +302,7 @@ body {
     <div class="count" id="count">30<small>pucks</small></div>
     <div class="hint" id="hint">Drag a puck onto the board, or tap a square. Tap a puck to flip it, tap again to stack two.</div>
     <button class="tbtn" id="sweepBtn">Sweep</button>
+    <button class="tbtn dark" id="labBtn">Sound lab</button>
     <button class="tbtn" id="helpBtn">How it works</button>
   </div>
 </div>
@@ -282,6 +338,12 @@ body {
     <li><b>Loops</b>: 4 backing tracks (bass, chords, lead, pad) that follow the kit. Hold a lever to clear a loop you recorded.</li>
     <li>Double-click any knob to reset it.</li>
   </ul>
+  <h3>Sound lab</h3>
+  <ul>
+    <li>Open <b>Sound lab</b> (or hold a row's mic button) for 800+ more sounds from Strudel: drum machines, piano, orchestra, world percussion and synths. Pick one and send it to a row.</li>
+    <li>The <b>Studio</b> tab lets you write a Strudel pattern, hear it in time with the board, and send 1, 2 or 4 bars to a row or a loop lever.</li>
+    <li>Sounds you send are saved and come back the next time you open Cambo.</li>
+  </ul>
   <div class="row"><button class="tbtn" data-close>Got it</button></div>
 </div></div>
 
@@ -289,13 +351,55 @@ body {
   <h2>Session recorded</h2>
   <p id="sessionInfo"></p>
   <audio id="sessionAudio" controls></audio>
-  <div class="row"><button class="tbtn" data-close>Close</button><a class="tbtn" id="sessionDl" download>Download</a></div>
+  <div class="row left">
+    <a class="tbtn dark" id="sessionMp3" download>Download MP3</a>
+    <a class="tbtn" id="sessionWav" download>WAV (lossless)</a>
+    <button class="tbtn" id="sessionShare" hidden>Share</button>
+    <button class="tbtn" data-close style="margin-left:auto">Close</button>
+  </div>
+</div></div>
+
+<div class="modal" id="labModal"><div class="sheet lab">
+  <div class="labhead">
+    <h2>Sound lab</h2>
+    <div class="tabs"><button data-tab="lib" class="on">Library</button><button data-tab="studio">Studio</button></div>
+    <button class="x" id="labClose" aria-label="Close">&times;</button>
+  </div>
+  <p class="labstatus" id="labStatus"></p>
+  <div class="labbody">
+    <section id="tab-lib">
+      <div class="libleft">
+        <div class="libbar"><select id="libCol"></select><input id="libSearch" type="search" placeholder="Search sounds (808, piano, conga...)"></div>
+        <div class="liblist" id="libList"></div>
+      </div>
+      <div class="libpick" id="libPick"><p class="muted">Pick a sound on the left to hear it.</p></div>
+    </section>
+    <section id="tab-studio" class="studio" hidden>
+      <div class="studiobar">
+        <select id="preset"></select>
+        <a href="https://strudel.cc/learn/getting-started/" target="_blank" rel="noopener">Strudel reference</a>
+      </div>
+      <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <div class="studioctl">
+        <button class="tbtn dark" id="studioPlay">Play with Cambo</button>
+        <button class="tbtn" id="studioStop">Stop</button>
+        <label>Length <select id="studioBars"><option value="1">1 bar</option><option value="2" selected>2 bars</option><option value="4">4 bars</option></select></label>
+        <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> updates. One Strudel cycle is one bar at Cambo's tempo.</span>
+      </div>
+    </section>
+  </div>
+  <div class="sendbar">
+    <label for="sendTarget">Send to</label>
+    <select id="sendTarget"></select>
+    <button class="tbtn dark" id="sendBtn">Send to Cambo</button>
+    <span class="credit">Sounds and patterns by <a href="https://strudel.cc" target="_blank" rel="noopener">Strudel</a> (AGPL-3.0). Samples: Dirt-Samples, VCSL, tidal-drum-machines.</span>
+  </div>
 </div></div>
 
 <div class="toast" id="toast"></div>
 
-<script>
-'use strict';
+<script type="module">
+// a module, so Strudel's globals can never overwrite Cambo's own functions
 const ROWS = 5, COLS = 8, MAX_PUCKS = 30, LOOPS_N = 4;
 const $ = id => document.getElementById(id);
 let ctx = null, NOISE, dlyIn;
@@ -341,6 +445,7 @@ function defaults() {
     fx: { verb: [10, 0, 15, 20, 0], delay: [0, 0, 0, 0, 0], pitch: [0, 0, 0, 0, 0], vol: [70, 75, 80, 85, 90] },
     fxSel: 0, mute: [false, false, false, false, false], slot: [0, 0, 0, 0, 0],
     loops: [false, false, false, false], tempoMode: 'bpm', seenHelp: false,
+    rowSrc: [null, null, null, null, null], loopSrc: [null, null, null, null], studioCode: null, studioBars: 2,
   };
 }
 let S;
@@ -348,17 +453,19 @@ try {
   const saved = JSON.parse(localStorage.getItem('cambo.v3') || '{}');
   S = Object.assign(defaults(), saved); S.fx = Object.assign(defaults().fx, saved.fx || {});
 } catch (e) { S = defaults(); }
-S.slot = S.slot.map(() => 0); // recordings live only for this visit
+// mic recordings live only for this visit; sounds from the Sound lab are rebuilt from their code
+S.slot = S.slot.map((v, r) => (S.rowSrc[r] ? v : 0));
 let saveT;
 function save() { clearTimeout(saveT); saveT = setTimeout(() => localStorage.setItem('cambo.v3', JSON.stringify(S)), 200); }
 
 const samples = [null, null, null, null, null];
-const userLoops = [null, null, null, null], userLoopBpm = [96, 96, 96, 96];
+const userLoops = [null, null, null, null], userLoopBpm = [96, 96, 96, 96], userLoopBars = [2, 2, 2, 2];
+let previewLoop = null; // the Studio's pattern while you audition it with the board
 
 // ================================================================
 // AUDIO GRAPH
 // ================================================================
-let master, filter, preFilter, dryBus, rvIn, delay, rowGain = [], rowRv = [], rowDly = [], loopGain = [], loopBus, recDest;
+let master, filter, preFilter, dryBus, rvIn, delay, rowGain = [], rowRv = [], rowDly = [], loopGain = [], loopBus, recTap;
 function ensureAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -389,7 +496,8 @@ function ensureAudio() {
   loopBus = ctx.createGain(); loopBus.gain.value = 0.55; loopBus.connect(dryBus);
   for (let i = 0; i < LOOPS_N; i++) { const g = ctx.createGain(); g.connect(loopBus); loopGain.push(g); }
 
-  recDest = ctx.createMediaStreamDestination(); master.connect(recDest);
+  recTap = ctx.createScriptProcessor(4096, 2, 2); recTap.channelCountMode = 'explicit'; recTap.channelCount = 2;
+  const tapSink = ctx.createGain(); tapSink.gain.value = 0; master.connect(recTap); recTap.connect(tapSink); tapSink.connect(ctx.destination);
   applyAll();
 }
 function applyAll() {
@@ -536,16 +644,18 @@ function loopNote(type, midi, t, dur, vel, out) {
   if (type === 'saw') { const s = osc('sawtooth', f, t, 0.3); const lp = filt('lowpass', 1800, 4); const g = env(t, vel * 0.09, 0.004, 0.28); s.connect(lp); lp.connect(g); g.connect(out); const sg = ctx.createGain(); sg.gain.value = 0.5; g.connect(sg); sg.connect(dlyIn); return; }
   if (type === 'drone') { const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vel * 0.06, t + 0.4); g.gain.setValueAtTime(vel * 0.06, t + dur - 0.3); g.gain.linearRampToValueAtTime(0.0001, t + dur); const lp = filt('lowpass', 1200, 1); const s = osc('sawtooth', f, t, dur); s.connect(lp); lp.connect(g); g.connect(out); }
 }
+function playLoopBuffer(buf, bpm, out, t, gain) {
+  const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = S.bpm / bpm;
+  const g = ctx.createGain(); g.gain.value = gain; src.connect(g); g.connect(out); src.start(t); src.stop(t + buf.duration / src.playbackRate.value);
+}
 function scheduleLoops(s, bar, t, sd) {
+  if (previewLoop && s === 0 && bar % previewLoop.bars === 0) playLoopBuffer(previewLoop.buf, previewLoop.bpm, loopBus, t, 1.8);
   const L = LOOPS[S.kit], half = (bar % 2) * 2 + (s >= 8 ? 1 : 0), ch = L.prog[half];
   for (let i = 0; i < LOOPS_N; i++) {
     if (!S.loops[i]) continue;
     const out = loopGain[i];
     if (userLoops[i]) {
-      if (s === 0 && bar % 2 === 0) {
-        const src = ctx.createBufferSource(); src.buffer = userLoops[i]; src.playbackRate.value = S.bpm / userLoopBpm[i];
-        const g = ctx.createGain(); g.gain.value = 1.6; src.connect(g); g.connect(out); src.start(t); src.stop(t + userLoops[i].duration / src.playbackRate.value);
-      }
+      if (s === 0 && bar % userLoopBars[i] === 0) playLoopBuffer(userLoops[i], userLoopBpm[i], out, t, 1.6);
       continue;
     }
     if (i === 0 && L.bass[s] !== undefined) loopNote(L.bassV, L.root - 12 + ch[0] + L.bass[s], t, sd * 1.8, 0.7, out);
@@ -646,7 +756,10 @@ for (let r = 0; r < ROWS; r++) {
   const y = rowY(r);
   const mb = document.createElement('button'); mb.className = 'micbtn'; mb.style.left = '768px'; mb.style.top = y + 'px'; mb.setAttribute('aria-label', 'Assign or switch sample, row ' + (r + 1));
   mb.innerHTML = '<svg viewBox="0 0 26 30"><path class="line" d="M8 5 a5 5 0 0 1 10 0 v5 a5 5 0 0 1 -10 0z"/><path class="line" d="M4 10 a9 9 0 0 0 18 0"/><path class="line" d="M13 19 v8"/></svg><i class="dot"></i>';
-  mb.addEventListener('click', () => samplePress(r));
+  let mbHold = null;
+  mb.addEventListener('pointerdown', () => { mbHold = setTimeout(() => { mbHold = 'held'; openLab({ tab: 'lib', target: 'row:' + r }); }, 600); });
+  mb.addEventListener('pointerleave', () => { if (mbHold !== 'held') clearTimeout(mbHold); });
+  mb.addEventListener('click', () => { if (mbHold === 'held') { mbHold = null; return; } clearTimeout(mbHold); mbHold = null; samplePress(r); });
   rowCtl.appendChild(mb); micBtns.push(mb);
   const kn = document.createElement('div'); kn.className = 'knob'; kn.style.cssText = `left:848px;top:${y - 8}px;width:30px;height:30px`; kn.innerHTML = '<div class="cap"></div>';
   rowCtl.appendChild(kn); fxKnobEls.push(kn);
@@ -654,7 +767,7 @@ for (let r = 0; r < ROWS; r++) {
   wv.style.left = '848px'; wv.style.top = (y + 21) + 'px'; wv.innerHTML = '<path class="line" d="M1 6 H10 L12 2 L14 6 L16 2 L18 6 L20 2 L22 6 L24 2"/>';
   rowCtl.appendChild(wv);
 }
-function rowLabel(r) { return (S.slot[r] === 1 ? 'my sample' : KITS[S.kit].rows[r]); }
+function rowLabel(r) { return S.slot[r] === 1 ? ((S.rowSrc[r] && S.rowSrc[r].label) || 'my sample') : KITS[S.kit].rows[r]; }
 function renderRows() {
   for (let r = 0; r < ROWS; r++) {
     levers[r].classList.toggle('off', S.mute[r]);
@@ -674,7 +787,7 @@ for (let i = 0; i < LOOPS_N; i++) {
   let hold = null;
   lv.addEventListener('pointerdown', e => {
     e.preventDefault(); ensureAudio();
-    hold = setTimeout(() => { hold = 'held'; if (userLoops[i]) { userLoops[i] = null; renderLoops(); showMsg('CLr'); toast(`Your ${LOOP_NAMES[i]} loop is cleared. The kit's ${LOOP_NAMES[i]} is back.`); } }, 650);
+    hold = setTimeout(() => { hold = 'held'; if (userLoops[i]) { userLoops[i] = null; S.loopSrc[i] = null; save(); renderLoops(); showMsg('CLr'); toast(`Your ${LOOP_NAMES[i]} loop is cleared. The kit's ${LOOP_NAMES[i]} is back.`); } }, 650);
   });
   lv.addEventListener('pointerup', () => {
     if (hold === 'held') { hold = null; return; }
@@ -764,14 +877,14 @@ let lastTap = 0, taps = [];
 const kTempo = knob($('k-tempo'), { min: 60, max: 180, step: 1, value: S.bpm, def: 96, travel: 260,
   onChange: v => {
     if (S.tempoMode === 'swing') { S.swing = Math.round((v - 60) / 120 * 75); showMsg(num('S', S.swing), 900); }
-    else { S.bpm = v; applyAll(); showMsg(String(v), 900); }
+    else { S.bpm = v; applyAll(); showMsg(String(v), 900); tempoChanged(); }
     save();
   },
   onTap: () => { // tap tempo
     const now = performance.now(); if (now - lastTap > 2000) taps = []; lastTap = now; taps.push(now);
     if (S.tempoMode === 'bpm' && taps.length >= 3) {
       const iv = (taps[taps.length - 1] - taps[0]) / (taps.length - 1); const bpm = Math.round(Math.max(60, Math.min(180, 60000 / iv)));
-      S.bpm = bpm; kTempo.setRange(60, 180, bpm, 96); applyAll(); save(); showMsg(String(bpm), 900); caption('tap tempo');
+      S.bpm = bpm; kTempo.setRange(60, 180, bpm, 96); applyAll(); save(); showMsg(String(bpm), 900); caption('tap tempo'); tempoChanged();
     } else if (taps.length === 1) caption(S.tempoMode === 'bpm' ? 'tap 3 times for tap tempo' : 'turn to set swing');
   } });
 function renderTempoMode() {
@@ -867,7 +980,7 @@ $('sweepBtn').addEventListener('click', () => { S.cells = S.cells.map(row => row
 // TRANSPORT + PLAYHEAD
 // ================================================================
 $('playBtn').addEventListener('click', () => playing ? stop() : start());
-window.addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); playing ? stop() : start(); } });
+window.addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat && !e.target.closest('input, textarea, select')) { e.preventDefault(); playing ? stop() : start(); } });
 function setPlayhead(s) { ph.querySelectorAll('i').forEach((el, i) => { el.classList.toggle('on', s >= 0 && i === s >> 1); el.classList.toggle('half', s >= 0 && (s & 1) === 1); }); }
 function frame() {
   if (ctx && playing) {
@@ -930,7 +1043,7 @@ function finishSample() {
   if (body.length < ctx.sampleRate * 0.03 || peak < 0.01) { setMicArmed(false); showMsg('LOU'); toast('That was too quiet. Try again closer to the mic.'); return; }
   const buf = ctx.createBuffer(1, body.length, ctx.sampleRate), d = buf.getChannelData(0), g = 0.9 / peak, fade = Math.floor(ctx.sampleRate * 0.01);
   for (let i = 0; i < body.length; i++) { let x = body[i] * g; if (i > body.length - fade) x *= (body.length - i) / fade; d[i] = x; }
-  samples[rec.row] = buf; S.slot[rec.row] = 1; setMicArmed(false); showMsg('done');
+  samples[rec.row] = buf; S.slot[rec.row] = 1; S.rowSrc[rec.row] = null; save(); setMicArmed(false); showMsg('done');
   trigger(rec.row, ctx.currentTime + 0.02);
 }
 function armLoopRecord(ch) {
@@ -949,40 +1062,386 @@ function finishLoop() {
   let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(out[i]));
   const buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0), g = peak > 0.01 ? 0.8 / peak : 1;
   for (let i = 0; i < n; i++) d[i] = out[i] * g;
-  userLoops[rec.ch] = buf; userLoopBpm[rec.ch] = rec.bpm; S.loops[rec.ch] = true; save(); renderLoops(); showMsg('LP ' + (rec.ch + 1));
+  userLoops[rec.ch] = buf; userLoopBpm[rec.ch] = rec.bpm; userLoopBars[rec.ch] = 2; S.loopSrc[rec.ch] = null; S.loops[rec.ch] = true; save(); renderLoops(); showMsg('LP ' + (rec.ch + 1));
   toast('Loop saved. Hold its lever to go back to the kit loop.');
 }
 
 // ================================================================
-// SESSION RECORDING
+// SESSION RECORDING: MP3 (plays everywhere) plus a lossless WAV
 // ================================================================
-let sessionRec = null;
-$('recBtn').addEventListener('click', () => {
-  ensureAudio();
-  if (sessionRec) { sessionRec.stop(); return; }
-  if (!window.MediaRecorder) { toast('This browser cannot record audio.'); return; }
-  const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
-  const mimeType = types.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
-  const mr = new MediaRecorder(recDest.stream, mimeType ? { mimeType } : undefined);
-  const chunks = [], t0 = Date.now();
-  mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  mr.onstop = () => {
-    sessionRec = null; $('recBtn').classList.remove('on'); idleDisplay();
-    const type = mr.mimeType || 'audio/webm', blob = new Blob(chunks, { type }), url = URL.createObjectURL(blob);
-    const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm', secs = Math.round((Date.now() - t0) / 1000);
-    $('sessionAudio').src = url; $('sessionDl').href = url;
-    $('sessionDl').download = `cambo-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}.${ext}`;
-    $('sessionInfo').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} recorded. Kit: ${KITS[S.kit].name}, ${S.bpm} bpm.`;
-    $('sessionModal').classList.add('show');
+let sessionRec = null, lameP = null, lastSessionUrls = [];
+function loadScript(src) {
+  return new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = () => { el.remove(); rej(new Error('Could not load ' + src)); }; document.head.appendChild(el); });
+}
+function loadLame() { return lameP || (lameP = loadScript('https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js').catch(e => { lameP = null; throw e; })); }
+function toI16(f) { const o = new Int16Array(f.length); for (let i = 0; i < f.length; i++) { const x = Math.max(-1, Math.min(1, f[i])); o[i] = x < 0 ? x * 0x8000 : x * 0x7fff; } return o; }
+function pumpMp3(rec, max = Infinity) {
+  let n = 0;
+  while (rec.enc && rec.encoded < rec.L.length && n++ < max) {
+    const out = rec.enc.encodeBuffer(rec.L[rec.encoded], rec.R[rec.encoded]); if (out.length) rec.mp3.push(new Uint8Array(out)); rec.encoded++;
+  }
+  return rec.encoded >= rec.L.length;
+}
+function startSession() {
+  const rec = { L: [], R: [], mp3: [], enc: null, encoded: 0, t0: Date.now(), sr: ctx.sampleRate };
+  sessionRec = rec;
+  loadLame().then(() => { rec.enc = new lamejs.Mp3Encoder(2, rec.sr, 192); if (sessionRec === rec) pumpMp3(rec); }).catch(() => {});
+  recTap.onaudioprocess = e => {
+    if (sessionRec !== rec) return;
+    rec.L.push(toI16(e.inputBuffer.getChannelData(0))); rec.R.push(toI16(e.inputBuffer.getChannelData(1)));
+    pumpMp3(rec);
   };
-  mr.start(250); sessionRec = mr; $('recBtn').classList.add('on'); idleDisplay();
+  $('recBtn').classList.add('on'); idleDisplay();
   if (!playing) start();
+}
+function wavBlob(rec) {
+  const frames = rec.L.reduce((a, c) => a + c.length, 0), buf = new ArrayBuffer(44 + frames * 4), v = new DataView(buf);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + frames * 4, true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+  v.setUint32(24, rec.sr, true); v.setUint32(28, rec.sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, frames * 4, true);
+  let o = 44; for (let c = 0; c < rec.L.length; c++) { const l = rec.L[c], r = rec.R[c]; for (let i = 0; i < l.length; i++) { v.setInt16(o, l[i], true); v.setInt16(o + 2, r[i], true); o += 4; } }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+async function stopSession() {
+  const rec = sessionRec; if (!rec) return; sessionRec = null; recTap.onaudioprocess = null;
+  $('recBtn').classList.remove('on'); clearTimeout(msgT); drawDisplay('SAUE');
+  let mp3 = null;
+  try {
+    await loadLame(); if (!rec.enc) rec.enc = new lamejs.Mp3Encoder(2, rec.sr, 192);
+    while (!pumpMp3(rec, 40)) await new Promise(r => setTimeout(r)); // finish any backlog without freezing the page
+    rec.mp3.push(new Uint8Array(rec.enc.flush())); mp3 = new Blob(rec.mp3, { type: 'audio/mpeg' });
+  } catch (e) { toast('MP3 encoder did not load, so only the WAV is ready.'); }
+  const wav = wavBlob(rec); idleDisplay();
+  lastSessionUrls.forEach(u => URL.revokeObjectURL(u));
+  const name = 'cambo-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+  const mp3Url = mp3 && URL.createObjectURL(mp3), wavUrl = URL.createObjectURL(wav); lastSessionUrls = [mp3Url, wavUrl].filter(Boolean);
+  const secs = Math.round(rec.L.length * 4096 / rec.sr), mb = b => (b.size / 1048576).toFixed(1) + ' MB';
+  $('sessionAudio').src = mp3Url || wavUrl;
+  const m = $('sessionMp3'); m.hidden = !mp3; if (mp3) { m.href = mp3Url; m.download = name + '.mp3'; m.textContent = `Download MP3 (${mb(mp3)})`; }
+  const w = $('sessionWav'); w.href = wavUrl; w.download = name + '.wav'; w.textContent = `WAV (${mb(wav)})`;
+  const file = new File([mp3 || wav], name + (mp3 ? '.mp3' : '.wav'), { type: mp3 ? 'audio/mpeg' : 'audio/wav' });
+  const sh = $('sessionShare'); sh.hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
+  sh.onclick = () => navigator.share({ files: [file], title: 'Cambo session' }).catch(() => {});
+  $('sessionInfo').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} recorded. Kit: ${KITS[S.kit].name}, ${S.bpm} bpm. The MP3 plays on any phone, tablet or computer.`;
+  $('sessionModal').classList.add('show');
+}
+$('recBtn').addEventListener('click', () => { ensureAudio(); sessionRec ? stopSession() : startSession(); });
+
+// ================================================================
+// SOUND LAB: Strudel as a sound source for the board
+// Strudel loads only when the lab opens (or to rebuild saved sounds).
+// Patterns are rendered offline, so a captured bar starts exactly on the beat.
+// ================================================================
+const STRUDEL_URLS = ['https://unpkg.com/@strudel/web@1.4.0/dist/index.js', 'https://cdn.jsdelivr.net/npm/@strudel/web@1.4.0/dist/index.js'];
+const DOUGH = 'https://raw.githubusercontent.com/felixroos/dough-samples/main';
+const COLLECTIONS = [
+  ['Drum machines', DOUGH + '/tidal-drum-machines.json'],
+  ['Piano', DOUGH + '/piano.json'],
+  ['Orchestra & percussion', DOUGH + '/vcsl.json'],
+  ['Mridangam', DOUGH + '/mridangam.json'],
+  ['SP-12', DOUGH + '/EmuSP12.json'],
+  ['Dirt samples', DOUGH + '/Dirt-Samples.json'],
+  ['Dirt samples', 'github:tidalcycles/dirt-samples'],
+];
+const SKIP_SYNTHS = new Set(['user', 'one', 'bytebeat', 'input', 'tri', 'sqr', 'saw', 'sin']);
+const NOISES = new Set(['white', 'pink', 'brown', 'crackle']);
+const UNPITCHED_SYNTHS = new Set(['sbd', 'goabd']);
+let strudelP = null, soundCol = {}, LIB = [];
+const PRESETS = [
+  ['Boom bap (MPC60)', 's("bd ~ ~ bd, ~ sd, hh*8")\n  .bank("akaimpc60")\n  .room(.2)', 2],
+  ['House (909)', 's("bd*4, ~ cp ~ cp, [~ hh]*4, ~ ~ ~ oh")\n  .bank("rolandtr909")', 1],
+  ['Acid bass', 'note("c2 [c2 c3] eb2 [g1 c2] c2 bb1 [c2 c3] g1")\n  .s("sawtooth")\n  .lpf(sine.range(300, 2200).slow(4))\n  .lpq(12)\n  .decay(.15).sustain(0)', 2],
+  ['Piano chords', 'note("<[c3,eb3,g3,bb3] [ab2,c3,eb3,g3]>")\n  .s("piano")\n  .room(.5)', 2],
+  ['Pentatonic arp', 'n("0 2 4 7 9 7 4 2")\n  .scale("C4:minor:pentatonic")\n  .s("triangle")\n  .decay(.2).sustain(0)\n  .delay(.4)', 1],
+  ['Vibraphone line', 'note("c4 e4 g4 b4 a4 g4 e4 d4")\n  .s("vibraphone")\n  .room(.4)', 1],
+  ['Supersaw pad', 'note("<[c3,g3,e4] [a2,e3,c4]>")\n  .s("supersaw")\n  .lpf(900)\n  .attack(.4).release(1)\n  .room(.8).gain(.6)', 2],
+  ['Mridangam groove', 's("ta ki dhin na, ~ thom ~ tha")\n  .room(.3)', 1],
+  ['Linn snare roll', 's("sd*8")\n  .bank("linndrum")\n  .gain(saw.range(.3, 1))', 1],
+  ['Kalimba melody', 'note("e5 g5 a5 b5 d6 b5 a5 g5")\n  .s("kalimba")\n  .room(.5)', 2],
+];
+
+let strudelRepl = null;
+function loadStrudel() {
+  if (strudelP) return strudelP;
+  strudelP = (async () => {
+    let lastErr;
+    for (const u of STRUDEL_URLS) { try { await loadScript(u); lastErr = null; break; } catch (e) { lastErr = e; } }
+    if (lastErr || !window.initStrudel) throw new Error('Strudel did not load. Check your connection.');
+    // Strudel gets its own context: it only drives offline renders here
+    const sctx = new (window.AudioContext || window.webkitAudioContext)();
+    strudelRepl = await window.initStrudel({ audioContext: sctx, prebake: async () => {
+      for (const [name, url] of COLLECTIONS) {
+        const before = new Set(Object.keys(strudel.soundMap.get()));
+        try { await strudel.samples(url); } catch (e) { console.warn('[cambo] could not load', url); }
+        Object.keys(strudel.soundMap.get()).forEach(k => { if (!before.has(k) && !soundCol[k]) soundCol[k] = name; });
+      }
+    } });
+    const m = strudel.soundMap.get();
+    LIB = Object.keys(m).filter(k => !k.startsWith('_') && !k.endsWith('_')).map(k => {
+      const d = m[k].data || {};
+      if (d.type === 'synth') {
+        if (SKIP_SYNTHS.has(k)) return null;
+        return { name: k, col: NOISES.has(k) ? 'Noise' : 'Synths', synth: true, noise: NOISES.has(k), unpitched: UNPITCHED_SYNTHS.has(k), count: 1 };
+      }
+      if (d.type !== 'sample') return null;
+      const sm = d.samples, pitched = sm && !Array.isArray(sm);
+      return { name: k, col: soundCol[k] || 'Other', pitched, count: Array.isArray(sm) ? sm.length : 1 };
+    }).filter(Boolean);
+    return sctx;
+  })();
+  strudelP.catch(() => { strudelP = null; });
+  return strudelP;
+}
+
+// one render at a time: Strudel's audio context is swapped while it runs
+let renderQ = Promise.resolve();
+function renderCode(code, cycles, cps, tail = 2) {
+  const job = renderQ.then(async () => {
+    const live = await loadStrudel();
+    let pat, err;
+    try { pat = await window.evaluate(code, false); } catch (e) { err = e; }
+    if (!err) err = strudelRepl && strudelRepl.state && strudelRepl.state.evalError;
+    if (!pat || !pat.queryArc) throw new Error(err && err.message ? 'Code error: ' + err.message : 'That code did not make a pattern.');
+    const St = window.strudel, sr = live.sampleRate;
+    const off = new OfflineAudioContext(2, Math.ceil((cycles / cps + tail) * sr), sr);
+    const keepClose = live.close; live.close = () => Promise.resolve(); off.close = () => Promise.resolve();
+    try {
+      St.setAudioContext(off); St.setSuperdoughAudioController(null);
+      await St.initAudio({ maxPolyphony: 128, multiChannelOrbits: false });
+      const haps = pat.queryArc(0, cycles, { _cps: cps }).filter(h => h.hasOnset()).sort((a, b) => a.whole.begin.valueOf() - b.whole.begin.valueOf());
+      if (!haps.length) throw new Error('That pattern has no notes in ' + cycles + (cycles === 1 ? ' bar.' : ' bars.'));
+      let failed = 0;
+      for (const h of haps) {
+        h.ensureObjectValue();
+        const t = h.whole.begin.valueOf() / cps;
+        try { await St.superdough(h.value, t, h.duration / cps, cps, t); } catch (e) { failed++; }
+      }
+      if (failed === haps.length) throw new Error('None of those sounds could play. Check the sound names.');
+      return await off.startRendering();
+    } finally {
+      St.setAudioContext(live); St.setSuperdoughAudioController(null); if (St.resetGlobalEffects) St.resetGlobalEffects();
+      live.close = keepClose;
+    }
+  });
+  renderQ = job.catch(() => {});
+  return job;
+}
+function peakOf(buf) { let p = 0; for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > p) p = a; } } return p; }
+// a one-shot for a row: trim the silent tail and level it
+function shapeOneShot(buf) {
+  const sr = buf.sampleRate, peak = peakOf(buf); if (peak < 0.0005) throw new Error('That came out silent.');
+  let end = buf.length; const thr = peak * 0.002;
+  outer: for (; end > 1; end--) for (let c = 0; c < buf.numberOfChannels; c++) if (Math.abs(buf.getChannelData(c)[end - 1]) > thr) break outer;
+  end = Math.min(buf.length, end + Math.floor(sr * 0.02));
+  const out = new AudioBuffer({ numberOfChannels: buf.numberOfChannels, length: end, sampleRate: sr }), g = 0.9 / peak, fade = Math.min(end, Math.floor(sr * 0.015));
+  for (let c = 0; c < buf.numberOfChannels; c++) { const src = buf.getChannelData(c), d = out.getChannelData(c); for (let i = 0; i < end; i++) d[i] = src[i] * g * (i > end - fade ? (end - i) / fade : 1); }
+  return out;
+}
+// a loop: exactly N bars long, with the tail (reverb, delay) wrapped onto the start so it loops cleanly
+function shapeLoop(buf, cycles, cps) {
+  const sr = buf.sampleRate, len = Math.round(cycles / cps * sr), peak = peakOf(buf); if (peak < 0.0005) throw new Error('That came out silent.');
+  const out = new AudioBuffer({ numberOfChannels: buf.numberOfChannels, length: len, sampleRate: sr }), g = Math.min(4, 0.85 / peak);
+  for (let c = 0; c < buf.numberOfChannels; c++) { const src = buf.getChannelData(c), d = out.getChannelData(c); for (let i = 0; i < src.length; i++) d[i % len] += src[i] * g; }
+  return out;
+}
+const barCps = () => S.bpm / 240; // one Strudel cycle = one bar of 4 beats
+
+// ---------- putting sounds on the board ----------
+async function buildRow(r, src) {
+  const buf = shapeOneShot(await renderCode(src.code, src.cycles, src.cps));
+  samples[r] = buf; return buf;
+}
+async function buildLoop(i, src) {
+  const cps = barCps(), bpm = S.bpm;
+  const buf = shapeLoop(await renderCode(src.code, src.bars, cps), src.bars, cps);
+  userLoops[i] = buf; userLoopBpm[i] = bpm; userLoopBars[i] = src.bars; return buf;
+}
+async function sendToBoard(target, src) {
+  const [kind, idx] = target.split(':'), i = +idx;
+  if (kind === 'row') {
+    await buildRow(i, src); S.rowSrc[i] = src; S.slot[i] = 1; save(); renderRows(); fillTargets();
+    ensureAudio(); if (!playing) trigger(i, ctx.currentTime + 0.02);
+    toast(`${src.label} is on row ${i + 1}. Tap the row's mic button to switch back to the kit.`);
+  } else {
+    await buildLoop(i, src); S.loopSrc[i] = src; S.loops[i] = true; save(); renderLoops(); fillTargets();
+    if (!playing) start();
+    toast(`${src.label} is on loop ${i + 1}. Flip its lever to turn it off, hold it to clear.`);
+  }
+}
+// re-render Strudel loops when the tempo changes so they keep their pitch
+let tempoT;
+function tempoChanged() {
+  clearTimeout(tempoT);
+  tempoT = setTimeout(() => {
+    S.loopSrc.forEach((src, i) => { if (src && userLoops[i]) buildLoop(i, src).catch(() => {}); });
+    if (previewLoop) studioPreview(true);
+  }, 700);
+}
+// rebuild saved Sound lab sounds on load
+function restoreLab() {
+  const rows = S.rowSrc.map((s, r) => s && [r, s]).filter(Boolean), loops = S.loopSrc.map((s, i) => s && [i, s]).filter(Boolean);
+  if (!rows.length && !loops.length) return;
+  (async () => {
+    for (const [r, src] of rows) { try { await buildRow(r, src); } catch (e) { console.warn('[cambo] row', r + 1, e.message); } }
+    for (const [i, src] of loops) { try { await buildLoop(i, src); } catch (e) { console.warn('[cambo] loop', i + 1, e.message); } }
+    renderRows(); renderLoops();
+  })();
+}
+
+// ---------- the lab window ----------
+let labTab = 'lib', libSel = null, labTarget = null;
+const labStatus = (msg, err) => { const el = $('labStatus'); el.textContent = msg || ''; el.classList.toggle('err', !!err); };
+function fillTargets() {
+  const sel = $('sendTarget'), keep = labTarget || sel.value;
+  const rows = [0, 1, 2, 3, 4].map(r => `<option value="row:${r}">Row ${r + 1} (${rowLabel(r)})</option>`).join('');
+  const loops = labTab === 'studio' ? [0, 1, 2, 3].map(i => `<option value="loop:${i}">Loop ${i + 1} (${S.loopSrc[i] ? S.loopSrc[i].label : userLoops[i] ? 'my loop' : LOOP_NAMES[i]})</option>`).join('') : '';
+  sel.innerHTML = `<optgroup label="Rows">${rows}</optgroup>` + (loops ? `<optgroup label="Loop levers">${loops}</optgroup>` : '');
+  if (keep && sel.querySelector(`option[value="${keep}"]`)) sel.value = keep;
+  else if (labTab === 'studio') sel.value = 'loop:0';
+  labTarget = null;
+}
+function setTab(t) {
+  labTab = t;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $('tab-lib').hidden = t !== 'lib'; $('tab-studio').hidden = t !== 'studio';
+  fillTargets();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+async function openLab(opts = {}) {
+  ensureAudio();
+  if (opts.target) labTarget = opts.target;
+  $('labModal').classList.add('show'); setTab(opts.tab || labTab);
+  if (!$('preset').options.length) {
+    $('preset').innerHTML = '<option value="">Start from an example...</option>' + PRESETS.map((p, i) => `<option value="${i}">${p[0]}</option>`).join('');
+    $('code').value = S.studioCode || PRESETS[0][1]; $('studioBars').value = String(S.studioBars || 2);
+  }
+  if (LIB.length) return;
+  labStatus('Loading Strudel and its sound libraries...');
+  try { await loadStrudel(); labStatus(`${LIB.length} sounds ready.`); buildCollections(); renderLib(); }
+  catch (e) { labStatus(e.message, true); }
+}
+function closeLab() { $('labModal').classList.remove('show'); stopPreview(); }
+$('labBtn').addEventListener('click', () => openLab());
+$('labClose').addEventListener('click', closeLab);
+
+// library list
+function buildCollections() {
+  const cols = [...new Set(LIB.map(x => x.col))];
+  $('libCol').innerHTML = '<option value="">All sounds</option>' + cols.map(c => `<option>${c}</option>`).join('');
+}
+function renderLib() {
+  const q = $('libSearch').value.trim().toLowerCase(), col = $('libCol').value;
+  const words = q.split(/\s+/).filter(Boolean);
+  const hits = LIB.filter(x => (!col || x.col === col) && words.every(w => x.name.toLowerCase().includes(w) || x.col.toLowerCase().includes(w)));
+  const MAX = 400; let html = '', last = null;
+  hits.slice(0, MAX).forEach(x => {
+    if (x.col !== last) { html += `<h4>${x.col}</h4>`; last = x.col; }
+    const tag = x.synth ? 'synth' : x.pitched ? 'notes' : x.count > 1 ? x.count : '';
+    html += `<button data-name="${x.name}"${libSel && libSel.item.name === x.name ? ' class="on"' : ''}>${x.name.replace(/_/g, ' ')}<small>${tag}</small></button>`;
+  });
+  if (!hits.length) html = '<p class="more">No sounds match that.</p>';
+  if (hits.length > MAX) html += `<p class="more">${hits.length - MAX} more. Type to narrow it down.</p>`;
+  $('libList').innerHTML = html;
+}
+$('libSearch').addEventListener('input', renderLib);
+$('libCol').addEventListener('change', renderLib);
+$('libList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-name]'); if (!b) return;
+  const item = LIB.find(x => x.name === b.dataset.name);
+  libSel = { item, n: 0, note: item.name === 'piano' ? 'c4' : 'c3' };
+  $('libList').querySelectorAll('button.on').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  renderPick(); audition();
+});
+const NOTES = ['c2', 'g2', 'c3', 'e3', 'g3', 'c4', 'e4', 'g4', 'c5'];
+function libCode(sel) {
+  const it = sel.item;
+  if (it.noise) return `s("${it.name}").decay(.25).sustain(0)`;
+  if (it.synth && it.unpitched) return `s("${it.name}")`;
+  if (it.synth) return `note("${sel.note}").s("${it.name}").decay(.6).sustain(.2).release(.2)`;
+  if (it.pitched) return `note("${sel.note}").s("${it.name}")`;
+  return it.count > 1 ? `s("${it.name}").n(${sel.n})` : `s("${it.name}")`;
+}
+const libLabel = sel => sel.item.name.replace(/_/g, ' ') + (sel.item.count > 1 ? ' ' + sel.n : '') + ((sel.item.pitched || (sel.item.synth && !sel.item.unpitched && !sel.item.noise)) ? ' ' + sel.note : '');
+function renderPick() {
+  const sel = libSel, it = sel.item; let h = `<h3>${it.name.replace(/_/g, ' ')}</h3><p class="muted">${it.col}${it.synth ? ', synth' : it.pitched ? ', plays any note' : it.count > 1 ? `, ${it.count} variations` : ''}</p>`;
+  if (it.count > 1) h += `<div class="chips" data-k="n">${Array.from({ length: Math.min(it.count, 48) }, (_, i) => `<button data-v="${i}"${i === sel.n ? ' class="on"' : ''}>${i}</button>`).join('')}</div>`;
+  if (it.pitched || (it.synth && !it.unpitched && !it.noise)) h += `<div class="chips" data-k="note">${NOTES.map(n => `<button data-v="${n}"${n === sel.note ? ' class="on"' : ''}>${n.toUpperCase()}</button>`).join('')}</div>`;
+  h += `<div class="codeline">${libCode(sel)}</div><div class="row left"><button class="tbtn" id="audBtn">Play it</button><button class="tbtn" id="toStudio">Edit in Studio</button></div>`;
+  h += `<p class="muted">Send it to a row below. The row's knobs still set its pitch, verb, delay and volume.</p>`;
+  $('libPick').innerHTML = h;
+  $('libPick').querySelectorAll('.chips').forEach(c => c.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (c.dataset.k === 'n') sel.n = +b.dataset.v; else sel.note = b.dataset.v;
+    renderPick(); audition();
+  }));
+  $('audBtn').addEventListener('click', audition);
+  $('toStudio').addEventListener('click', () => { $('code').value = libCode(sel).replace(/\)\./g, ')\n  .'); S.studioCode = $('code').value; save(); setTab('studio'); });
+}
+let auditionSrc = null;
+async function audition() {
+  if (!libSel) return;
+  const sel = libSel, code = libCode(sel);
+  labStatus('Loading ' + sel.item.name + '...');
+  try {
+    const buf = shapeOneShot(await renderCode(code, 1, 1));
+    if (libSel !== sel || libCode(libSel) !== code) return;
+    ensureAudio(); if (auditionSrc) try { auditionSrc.stop(); } catch (e) {}
+    auditionSrc = ctx.createBufferSource(); auditionSrc.buffer = buf; auditionSrc.connect(master); auditionSrc.start();
+    labStatus('');
+  } catch (e) { labStatus(e.message, true); }
+}
+
+// studio
+$('preset').addEventListener('change', e => {
+  const p = PRESETS[+e.target.value]; if (!p) return;
+  $('code').value = p[1]; $('studioBars').value = String(p[2]); S.studioCode = p[1]; S.studioBars = p[2]; save();
+  if (previewLoop) studioPreview();
+});
+$('code').addEventListener('input', () => { S.studioCode = $('code').value; save(); });
+$('studioBars').addEventListener('change', () => { S.studioBars = +$('studioBars').value; save(); if (previewLoop) studioPreview(); });
+$('code').addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); studioPreview(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key === '.') { e.preventDefault(); stopPreview(); }
+  else if (e.key === 'Tab') { e.preventDefault(); const t = e.target, a = t.selectionStart; t.setRangeText('  ', a, t.selectionEnd, 'end'); }
+  e.stopPropagation(); // keep Space for typing
+});
+async function studioPreview(quiet) {
+  const code = $('code').value, bars = +$('studioBars').value, cps = barCps(), bpm = S.bpm;
+  if (!quiet) labStatus('Rendering...');
+  try {
+    const buf = shapeLoop(await renderCode(code, bars, cps), bars, cps);
+    previewLoop = { buf, bars, bpm };
+    if (!playing) start();
+    $('studioPlay').textContent = 'Update'; if (!quiet) labStatus(`Playing ${bars} ${bars === 1 ? 'bar' : 'bars'} with the board. Edit and press Update (or Ctrl+Enter).`);
+  } catch (e) { labStatus(e.message, true); }
+}
+function stopPreview() { previewLoop = null; $('studioPlay').textContent = 'Play with Cambo'; }
+$('studioPlay').addEventListener('click', () => studioPreview());
+$('studioStop').addEventListener('click', () => { stopPreview(); labStatus(''); });
+
+// send
+$('sendBtn').addEventListener('click', async () => {
+  const target = $('sendTarget').value, btn = $('sendBtn');
+  let src;
+  if (labTab === 'lib') {
+    if (!libSel) { labStatus('Pick a sound first.', true); return; }
+    src = { code: libCode(libSel), cycles: 1, cps: 1, label: libLabel(libSel) };
+    if (target.startsWith('loop')) src.bars = 1;
+  } else {
+    const bars = +$('studioBars').value, preset = PRESETS.find(p => p[1] === $('code').value);
+    src = { code: $('code').value, cycles: bars, cps: barCps(), bars, label: preset ? preset[0].toLowerCase() : 'studio ' + bars + (bars === 1 ? ' bar' : ' bars') };
+  }
+  btn.disabled = true; labStatus('Sending...');
+  try { await sendToBoard(target, src); labStatus(`Sent to ${target.startsWith('row') ? 'row' : 'loop'} ${+target.split(':')[1] + 1}.`); }
+  catch (e) { labStatus(e.message, true); }
+  finally { btn.disabled = false; }
 });
 
 // ================================================================
 // MODALS, TOAST, SCALE, INIT
 // ================================================================
-document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.hasAttribute('data-close')) { m.classList.remove('show'); if (m.id === 'sessionModal') $('sessionAudio').pause(); } }));
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.hasAttribute('data-close')) { if (m.id === 'labModal') return closeLab(); m.classList.remove('show'); if (m.id === 'sessionModal') $('sessionAudio').pause(); } }));
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('labModal').classList.contains('show')) closeLab(); });
 $('helpBtn').addEventListener('click', () => $('helpModal').classList.add('show'));
 let toastT;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3000); }
@@ -991,6 +1450,9 @@ window.addEventListener('resize', fit);
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing && !sessionRec) stop(); });
 
 fit(); renderGrid(); renderRows(); renderLoops(); setFxSel(S.fxSel); setKit(S.kit); renderTempoMode();
+restoreLab();
+// for automated checks
+window.__cambo = () => ({ S, playing, ctx, left: left(), samples, userLoops, userLoopBars, previewLoop, LIB });
 clearTimeout(msgT); idleDisplay(); $('caption').classList.remove('show');
 if (!S.seenHelp) { S.seenHelp = true; save(); setTimeout(() => $('helpModal').classList.add('show'), 400); }
 </script>
