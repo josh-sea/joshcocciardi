@@ -1,0 +1,9 @@
+{
+  "name": "face-bubbles",
+  "private": true,
+  "type": "module",
+  "description": "Face Bubbles. Lets node load the pure modules as ES modules for the tests.",
+  "scripts": {
+    "test": "node ../portfolio/test/face-bubbles.test.mjs"
+  }
+}

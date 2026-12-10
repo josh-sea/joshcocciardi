@@ -274,9 +274,16 @@ jobs:
       - name: Test Lorekeeper engine
         run: node functions/test/lorekeeper-pure.test.mjs
 
+      # Face Bubbles: the round, shared seeds, face smoothing, rooms and
+      # rankings. Plain modules, no install needed. The database rules
+      # behind rooms with friends have an emulator suite CI does not run;
+      # see functions/test/bubbles-rules.test.mjs.
+      - name: Test Face Bubbles
+        run: node apps/portfolio/test/face-bubbles.test.mjs
+
       - name: Copy static apps into portfolio
         run: |
-          for app in playball canitwo recipebox psx solra disney-trivia tophat-spears party-room swarmbreak casino daybook whistle crowd-cannon lorekeeper; do
+          for app in playball canitwo recipebox psx solra disney-trivia tophat-spears party-room swarmbreak casino daybook whistle crowd-cannon lorekeeper face-bubbles; do
             mkdir -p "apps/portfolio/public/projects/$app"
             rm -rf "apps/portfolio/public/projects/$app"
             cp -r "apps/$app" "apps/portfolio/public/projects/$app"

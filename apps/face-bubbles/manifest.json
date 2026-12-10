@@ -1,0 +1,12 @@
+{
+  "name": "Face Bubbles",
+  "short_name": "Bubbles",
+  "description": "Pop bubbles with your face. A silly camera game for the family.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#10142b",
+  "theme_color": "#10142b",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

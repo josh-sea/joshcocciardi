@@ -110,6 +110,10 @@
           "destination": "/projects/crowd-cannon/index.html"
         },
         {
+          "source": "/projects/face-bubbles/**",
+          "destination": "/projects/face-bubbles/index.html"
+        },
+        {
           "source": "!/projects/**",
           "destination": "/index.html"
         }
@@ -316,6 +320,15 @@
           ]
         },
         {
+          "source": "/projects/face-bubbles/**/*.@(js|css)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
           "source": "/projects/tophat-spears/**/*.@(js|css)",
           "headers": [
             {
@@ -408,6 +421,11 @@
         {
           "source": "/cannon",
           "destination": "/projects/crowd-cannon/",
+          "type": 301
+        },
+        {
+          "source": "/bubbles",
+          "destination": "/projects/face-bubbles/",
           "type": 301
         },
         {

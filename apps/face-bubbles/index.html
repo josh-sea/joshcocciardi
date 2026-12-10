@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Face Bubbles</title>
+<meta name="description" content="Pop bubbles with your face. A silly 30-second camera game for the family, alone or with friends on their own phones, and every round is recorded so you can watch it back.">
+<meta name="theme-color" content="#10142b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Face Bubbles">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<!-- Home -->
+<main id="home" class="screen">
+  <header class="brand">
+    <img src="icon.svg" alt="" class="logo">
+    <h1>Face <em>Bubbles</em></h1>
+    <p>Move your head to pop the bubbles before the clock runs out. Every round is recorded, so you can watch it back and laugh.</p>
+  </header>
+
+  <div class="stack">
+    <button id="soloBtn" class="btn primary big">Play</button>
+    <button id="friendsBtn" class="btn big">Play with friends</button>
+    <button id="clipsBtn" class="btn ghost">My clips <span id="clipCount" class="count"></span></button>
+  </div>
+
+  <section class="settings" aria-label="Settings">
+    <div class="setting">
+      <span>Round</span>
+      <div class="seg" data-key="secs"><button data-v="30">30 sec</button><button data-v="60">60 sec</button></div>
+    </div>
+    <div class="setting">
+      <span>Spiky bombs</span>
+      <div class="seg" data-key="bombs"><button data-v="on">On</button><button data-v="off">Off</button></div>
+    </div>
+    <div class="setting">
+      <span>Where you play</span>
+      <div class="seg" data-key="distance"><button data-v="close">Close up</button><button data-v="far">Across the room</button></div>
+    </div>
+    <div class="setting">
+      <span>Microphone</span>
+      <div class="seg" data-key="mic"><button data-v="on">On</button><button data-v="off">Off</button></div>
+    </div>
+  </section>
+
+  <details class="about">
+    <summary>How it works</summary>
+    <p><b>White bubbles</b> are worth 1. Pop one and the next appears somewhere else. <b>Gold</b> ones flash up for a moment and are worth 3. <b>Spiky red bombs</b> take 2 away. More than one face in the picture? Everyone can pop.</p>
+    <p><b>With friends</b>, everyone plays the same round at the same time on their own phone, with the same bubbles in the same places, and you all watch each other's screens live.</p>
+    <p><b>Across the room</b> is for propping the phone up by a TV (try AirPlay screen mirroring) or playing from the couch. It tracks your whole body to find your head.</p>
+    <p><b>Private:</b> the face finder runs on this device and your camera is never uploaded. Clips stay on this device until you save or share one. With friends, video goes straight from phone to phone; the server only introduces the phones and keeps the scores.</p>
+  </details>
+</main>
+
+<!-- Friends: make or join a room -->
+<main id="friends" class="screen" hidden>
+  <button class="back" data-go="home">‹ Back</button>
+  <h2>Play with friends</h2>
+  <p class="lead">Everyone uses their own phone. Make a room and send the code or link, or type a code someone sent you.</p>
+  <label class="field">
+    <span>Your name</span>
+    <input id="nameInput" maxlength="16" autocomplete="nickname" placeholder="Cam">
+  </label>
+  <button id="createBtn" class="btn primary big">Make a room</button>
+  <div class="or"><span>or join one</span></div>
+  <div class="join">
+    <input id="codeInput" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Room code">
+    <button id="joinBtn" class="btn">Join</button>
+  </div>
+  <p id="friendsErr" class="err" role="alert"></p>
+</main>
+
+<!-- Playing -->
+<main id="play" class="screen play" hidden>
+  <div class="bar">
+    <button id="leaveBtn" class="chip">‹ Leave</button>
+    <button id="codeChip" class="chip code" hidden title="Invite friends"></button>
+    <span class="grow"></span>
+    <button id="micBtn" class="chip icon" hidden title="Your microphone">🎤</button>
+    <button id="speakerBtn" class="chip icon" hidden title="Friends' sound">🔊</button>
+    <button id="flipBtn" class="chip icon" title="Switch camera">🔄</button>
+  </div>
+  <div class="arena" id="arena">
+    <div class="tiles" id="tiles" hidden></div>
+    <div class="stage"><canvas id="canvas" width="960" height="540"></canvas></div>
+  </div>
+  <div class="bar bottom">
+    <p id="statusLine" class="status"></p>
+    <button id="startBtn" class="btn primary" disabled>Start round</button>
+  </div>
+</main>
+
+<!-- Clips -->
+<main id="clips" class="screen" hidden>
+  <button class="back" data-go="home">‹ Back</button>
+  <h2>My clips</h2>
+  <p class="lead">Kept rounds live in this browser. Save one to your phone to keep it for good.</p>
+  <div id="clipGrid" class="grid"></div>
+  <p id="clipsEmpty" class="empty" hidden>No clips yet. Play a round and tap <b>Keep</b>.</p>
+</main>
+
+<!-- After a round: keep or toss -->
+<div id="review" class="sheet" hidden>
+  <div class="card">
+    <h2 id="reviewTitle"></h2>
+    <p id="reviewStats" class="sub"></p>
+    <video id="reviewVideo" playsinline controls autoplay loop></video>
+    <div id="board" class="board" hidden></div>
+    <div id="reviewChoose" class="row">
+      <button id="tossBtn" class="btn ghost">Toss</button>
+      <button id="keepBtn" class="btn primary">Keep</button>
+    </div>
+    <div id="reviewKept" class="row" hidden>
+      <button id="saveKeptBtn" class="btn">Save to phone</button>
+      <button id="doneBtn" class="btn primary">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Watching a kept clip -->
+<div id="viewer" class="sheet" hidden>
+  <div class="card">
+    <h2 id="viewerTitle"></h2>
+    <p id="viewerSub" class="sub"></p>
+    <video id="viewerVideo" playsinline controls autoplay loop></video>
+    <div class="row">
+      <button id="viewerDelete" class="btn ghost danger">Delete</button>
+      <button id="viewerSave" class="btn">Save to phone</button>
+      <button id="viewerClose" class="btn primary">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<!-- The camera feeds the canvas. It has to stay in the page (iOS stops
+     updating a video that is display:none) but nobody needs to see it. -->
+<video id="cam" playsinline muted autoplay class="offscreen"></video>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

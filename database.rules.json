@@ -291,6 +291,134 @@
           ".write": false
         }
       }
+    },
+    "bubbles": {
+      "rooms": {
+        ".read": false,
+        ".write": false,
+        "$code": {
+          "meta": {
+            ".read": "auth != null && $code.matches(/^[A-HJKMNP-Z2-9]{5}$/)",
+            ".write": "auth != null && $code.matches(/^[A-HJKMNP-Z2-9]{5}$/) && !data.exists()",
+            ".validate": "newData.hasChildren(['created', 'by']) && newData.child('by').val() === auth.uid",
+            "created": {
+              ".validate": "newData.isNumber()"
+            },
+            "by": {
+              ".validate": "newData.isString()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "players": {
+            ".read": "auth != null && $code.matches(/^[A-HJKMNP-Z2-9]{5}$/)",
+            "$uid": {
+              ".write": "auth != null && $uid === auth.uid && $code.matches(/^[A-HJKMNP-Z2-9]{5}$/) && root.child('bubbles/rooms/' + $code + '/meta').exists()",
+              ".validate": "newData.hasChildren(['name', 'sid', 'online'])",
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+              },
+              "sid": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32"
+              },
+              "joined": {
+                ".validate": "newData.isNumber()"
+              },
+              "online": {
+                ".validate": "newData.isBoolean()"
+              },
+              "leftAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "status": {
+                ".validate": "newData.isString() && newData.val().matches(/^(lobby|playing|review)$/)"
+              },
+              "round": {
+                ".validate": "newData.isNumber() && newData.val() >= 0"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "round": {
+            ".read": "auth != null && $code.matches(/^[A-HJKMNP-Z2-9]{5}$/)",
+            ".write": "auth != null && $code.matches(/^[A-HJKMNP-Z2-9]{5}$/) && root.child('bubbles/rooms/' + $code + '/players/' + auth.uid).exists()",
+            ".validate": "newData.hasChildren(['n', 'seed', 'secs', 'bombs', 'by', 'startAt']) && newData.child('by').val() === auth.uid && newData.child('n').val() === (data.exists() ? data.child('n').val() + 1 : 1)",
+            "n": {
+              ".validate": "newData.isNumber()"
+            },
+            "seed": {
+              ".validate": "newData.isNumber()"
+            },
+            "secs": {
+              ".validate": "newData.val() === 30 || newData.val() === 60"
+            },
+            "bombs": {
+              ".validate": "newData.isBoolean()"
+            },
+            "by": {
+              ".validate": "newData.isString()"
+            },
+            "startAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "results": {
+            ".read": "auth != null && $code.matches(/^[A-HJKMNP-Z2-9]{5}$/)",
+            "$n": {
+              "$uid": {
+                ".write": "auth != null && $uid === auth.uid && $code.matches(/^[A-HJKMNP-Z2-9]{5}$/) && root.child('bubbles/rooms/' + $code + '/players/' + auth.uid).exists()",
+                ".validate": "newData.hasChildren(['name', 'score'])",
+                "name": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+                },
+                "score": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
+          },
+          "signal": {
+            "$to": {
+              ".read": "auth != null && $to === auth.uid && $code.matches(/^[A-HJKMNP-Z2-9]{5}$/)",
+              ".write": "auth != null && $to === auth.uid && $code.matches(/^[A-HJKMNP-Z2-9]{5}$/) && !newData.exists()",
+              "$msg": {
+                ".write": "auth != null && $code.matches(/^[A-HJKMNP-Z2-9]{5}$/) && ((!data.exists() && newData.child('from').val() === auth.uid && root.child('bubbles/rooms/' + $code + '/players/' + auth.uid).exists()) || ($to === auth.uid && !newData.exists()))",
+                ".validate": "newData.hasChildren(['from', 'sid', 'toSid', 'kind'])",
+                "from": {
+                  ".validate": "newData.isString()"
+                },
+                "sid": {
+                  ".validate": "newData.isString() && newData.val().length <= 32"
+                },
+                "toSid": {
+                  ".validate": "newData.isString() && newData.val().length <= 32"
+                },
+                "kind": {
+                  ".validate": "newData.isString() && newData.val().matches(/^(offer|answer|ice)$/)"
+                },
+                "data": {
+                  ".validate": "newData.isString() && newData.val().length <= 20000"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }
