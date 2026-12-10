@@ -94,12 +94,20 @@
           "destination": "/projects/casino/index.html"
         },
         {
+          "source": "/projects/lorekeeper/**",
+          "destination": "/projects/lorekeeper/index.html"
+        },
+        {
           "source": "/projects/daybook/**",
           "destination": "/projects/daybook/index.html"
         },
         {
           "source": "/projects/whistle/**",
           "destination": "/projects/whistle/index.html"
+        },
+        {
+          "source": "/projects/crowd-cannon/**",
+          "destination": "/projects/crowd-cannon/index.html"
         },
         {
           "source": "/projects/face-bubbles/**",
@@ -276,6 +284,15 @@
           ]
         },
         {
+          "source": "/projects/lorekeeper/**/*.@(js|css)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
           "source": "/projects/daybook/**/*.@(js|css)",
           "headers": [
             {
@@ -286,6 +303,15 @@
         },
         {
           "source": "/projects/whistle/**/*.@(js|css)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "source": "/projects/crowd-cannon/**/*.@(js|css)",
           "headers": [
             {
               "key": "Cache-Control",
@@ -378,6 +404,11 @@
           "type": 301
         },
         {
+          "source": "/lorekeeper",
+          "destination": "/projects/lorekeeper/",
+          "type": 301
+        },
+        {
           "source": "/daybook",
           "destination": "/projects/daybook/",
           "type": 301
@@ -388,6 +419,11 @@
           "type": 301
         },
         {
+          "source": "/cannon",
+          "destination": "/projects/crowd-cannon/",
+          "type": 301
+        },
+        {
           "source": "/bubbles",
           "destination": "/projects/face-bubbles/",
           "type": 301
@@ -395,6 +431,11 @@
         {
           "source": "/camboku",
           "destination": "/projects/camboku/",
+          "type": 301
+        },
+        {
+          "source": "/cambo",
+          "destination": "/projects/cambo/",
           "type": 301
         },
         {
@@ -585,6 +626,60 @@
     {
       "target": "weather",
       "public": "apps/weather/dist",
+      "ignore": [
+        "firebase.json",
+        "**/.*"
+      ],
+      "rewrites": [
+        {
+          "source": "/api/**",
+          "function": {
+            "functionId": "weather-api",
+            "region": "us-central1"
+          }
+        },
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ],
+      "headers": [
+        {
+          "source": "!/_expo/static/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "source": "/_expo/static/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "notlightsky",
+      "public": "apps/weather/dist-notlightsky",
       "ignore": [
         "firebase.json",
         "**/.*"

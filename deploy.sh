@@ -26,12 +26,14 @@
 #   ./deploy.sh party        - Test Party Room, copy (no build), deploy hosting + Realtime Database rules
 #   ./deploy.sh swarm        - Test Swarmbreak, copy (no build), deploy hosting + Realtime Database rules
 #   ./deploy.sh casino       - Test Casino (blackjack, craps), copy (no build), deploy hosting + Realtime Database rules
+#   ./deploy.sh lorekeeper   - Test Lorekeeper, copy (no build), deploy rules + the lk* functions + hosting
 #   ./deploy.sh daybook      - Test Daybook (calendar), copy (no build), deploy hosting
 #   ./deploy.sh whistle      - Test Whistle Rig, copy (no build), deploy hosting
+#   ./deploy.sh cannon       - Test Crowd Cannon, copy (no build), deploy hosting
 #   ./deploy.sh bubbles      - Test Face Bubbles, copy (no build), deploy hosting + Realtime Database rules
 #   ./deploy.sh roy          - Export the Roy web build, deploy its hosting site, functions, and Realtime Database rules
 #   ./deploy.sh subdomains   - Copy the static apps, build the portfolio, deploy every <app>.joshcocciardi.com site
-#   ./deploy.sh weather      - Test + export the Weather web build, deploy its hosting site, functions, and Firestore rules
+#   ./deploy.sh weather      - Test + export Weather and notlight sky, deploy both hosting sites, functions, and Firestore rules
 #   ./deploy.sh verdict      - Test + export the Verdict web build, deploy its hosting site, functions, and Firestore rules
 #
 # Apps live in:
@@ -60,6 +62,8 @@
 #                       → served at /projects/daybook
 #   apps/whistle/       - Whistle Rig: whistle a melody, hear it on guitar and more (static, local storage)
 #                       → served at /projects/whistle
+#   apps/crowd-cannon/  - Crowd Cannon: 3D crowd shooter with multiplier gates (static, local storage)
+#                       → served at /projects/crowd-cannon
 #   apps/face-bubbles/  - Face Bubbles: pop bubbles with your face, alone or with friends (static, Realtime Database + WebRTC)
 #                       → served at /projects/face-bubbles
 #
@@ -85,8 +89,10 @@ TOPHAT_DIR="$ROOT_DIR/apps/tophat-spears"
 PARTY_DIR="$ROOT_DIR/apps/party-room"
 SWARM_DIR="$ROOT_DIR/apps/swarmbreak"
 CASINO_DIR="$ROOT_DIR/apps/casino"
+LOREKEEPER_DIR="$ROOT_DIR/apps/lorekeeper"
 DAYBOOK_DIR="$ROOT_DIR/apps/daybook"
 WHISTLE_DIR="$ROOT_DIR/apps/whistle"
+CANNON_DIR="$ROOT_DIR/apps/crowd-cannon"
 BUBBLES_DIR="$ROOT_DIR/apps/face-bubbles"
 WORKBOOK_DIR="$ROOT_DIR/apps/workbook"
 GATEKEEPER_DIR="$ROOT_DIR/apps/gatekeeper/app"
@@ -291,6 +297,34 @@ build_casino() {
     success "casino copied"
 }
 
+build_lorekeeper() {
+    # No build step. The rules engine, log and wiki run in Cloud Functions
+    # (functions/lorekeeper); the page only reads and calls them.
+    log "Testing Lorekeeper..."
+    cd "$ROOT_DIR"
+    node functions/test/lorekeeper-pure.test.mjs || fail "Lorekeeper engine tests failed"
+    if [ -d functions/node_modules ]; then
+        node functions/test/lorekeeper-loop.test.mjs || fail "Lorekeeper DM loop tests failed"
+    fi
+
+    log "Copying lorekeeper to portfolio/public/projects/lorekeeper (no build step)..."
+    mkdir -p "$PORTFOLIO_DIR/public/projects/lorekeeper"
+    rm -rf "$PORTFOLIO_DIR/public/projects/lorekeeper"/*
+    cp -r "$LOREKEEPER_DIR"/* "$PORTFOLIO_DIR/public/projects/lorekeeper/"
+    rm -f "$PORTFOLIO_DIR/public/projects/lorekeeper/README.md" \
+          "$PORTFOLIO_DIR/public/projects/lorekeeper/package.json"
+    success "lorekeeper copied"
+}
+
+deploy_lorekeeper_functions() {
+    log "Deploying Lorekeeper (lk* functions)..."
+    cd "$ROOT_DIR"
+    firebase deploy --only \
+      functions:lkCreateCampaign,functions:lkJoin,functions:lkCreateCharacter,functions:lkBegin,functions:lkTurn,functions:lkVerify,functions:lkSettings,functions:lkSetKey,functions:lkKeyStatus \
+      || fail "Lorekeeper functions deploy failed"
+    success "Lorekeeper functions deployed"
+}
+
 build_daybook() {
     # No build step. Layout, trackers, to-dos and the Skylight reader are
     # pure modules with a dependency-free suite.
@@ -321,6 +355,22 @@ build_whistle() {
     rm -f "$PORTFOLIO_DIR/public/projects/whistle/README.md" \
           "$PORTFOLIO_DIR/public/projects/whistle/package.json"
     success "whistle copied"
+}
+
+build_cannon() {
+    # No build step. The level, gate and upgrade rules are a pure module
+    # with a dependency-free suite; three.js loads from the CDN.
+    log "Testing Crowd Cannon..."
+    cd "$ROOT_DIR"
+    node apps/portfolio/test/crowd-cannon.test.mjs || fail "Crowd Cannon tests failed"
+
+    log "Copying crowd-cannon to portfolio/public/projects/crowd-cannon (no build step)..."
+    mkdir -p "$PORTFOLIO_DIR/public/projects/crowd-cannon"
+    rm -rf "$PORTFOLIO_DIR/public/projects/crowd-cannon"/*
+    cp -r "$CANNON_DIR"/* "$PORTFOLIO_DIR/public/projects/crowd-cannon/"
+    rm -f "$PORTFOLIO_DIR/public/projects/crowd-cannon/README.md" \
+          "$PORTFOLIO_DIR/public/projects/crowd-cannon/package.json"
+    success "crowd-cannon copied"
 }
 
 build_bubbles() {
@@ -412,8 +462,10 @@ deploy_hosting() {
     echo "  Party Room:     https://www.joshcocciardi.com/projects/party-room  (short link: /party)"
     echo "  Swarmbreak:     https://www.joshcocciardi.com/projects/swarmbreak  (short link: /swarm)"
     echo "  Casino:         https://www.joshcocciardi.com/projects/casino  (short link: /casino)"
+    echo "  Lorekeeper:     https://www.joshcocciardi.com/projects/lorekeeper  (short link: /lorekeeper)"
     echo "  Daybook:        https://www.joshcocciardi.com/projects/daybook  (short link: /daybook)"
     echo "  Whistle Rig:    https://www.joshcocciardi.com/projects/whistle  (short link: /whistle)"
+    echo "  Crowd Cannon:   https://www.joshcocciardi.com/projects/crowd-cannon  (short link: /cannon)"
     echo "  Face Bubbles:   https://www.joshcocciardi.com/projects/face-bubbles  (short link: /bubbles)"
     echo "  Camboy:         https://www.joshcocciardi.com/projects/camboy  (Sweat Boy, Boulder Smash, Dark Hat, Conway's DOOM)"
     echo "  Camboku:        https://www.joshcocciardi.com/projects/camboku  (short link: /camboku)"
@@ -511,10 +563,13 @@ deploy_weather() {
     cd "$ROOT_DIR/apps/weather"
     npm ci || fail "Weather install failed"
     npx expo export -p web --clear || fail "Weather web export failed"
+    npm run build:notlightsky || fail "notlight sky web export failed"
     cd "$ROOT_DIR"
     firebase hosting:sites:get josh-cocciardi-weather >/dev/null 2>&1 || firebase hosting:sites:create josh-cocciardi-weather
-    firebase deploy --only hosting:weather,functions:weather,firestore:rules || fail "Weather deploy failed"
+    firebase hosting:sites:get josh-cocciardi-notlightsky >/dev/null 2>&1 || firebase hosting:sites:create josh-cocciardi-notlightsky
+    firebase deploy --only hosting:weather,hosting:notlightsky,functions:weather,firestore:rules || fail "Weather deploy failed"
     success "Weather deployed → https://josh-cocciardi-weather.web.app"
+    success "notlight sky deployed → https://josh-cocciardi-notlightsky.web.app"
 }
 
 # Apps on their own subdomains. Each target in firebase.json is its own
@@ -574,8 +629,10 @@ case "${1:-all}" in
         build_party
         build_swarm
         build_casino
+        build_lorekeeper
         build_daybook
         build_whistle
+        build_cannon
         build_bubbles
         build_workbook
         build_portfolio
@@ -810,6 +867,18 @@ case "${1:-all}" in
         deploy_database
         deploy_hosting
         ;;
+    lorekeeper)
+        echo "========================================"
+        echo "  Deploying Lorekeeper"
+        echo "========================================"
+        build_lorekeeper
+        build_portfolio
+        deploy_firestore
+        deploy_database
+        deploy_lorekeeper_functions
+        deploy_hosting
+        echo "  Lorekeeper:     https://www.joshcocciardi.com/projects/lorekeeper  (short link: /lorekeeper)"
+        ;;
     daybook)
         echo "========================================"
         echo "  Deploying Daybook"
@@ -826,6 +895,14 @@ case "${1:-all}" in
         build_portfolio
         deploy_hosting
         ;;
+    cannon)
+        echo "========================================"
+        echo "  Deploying Crowd Cannon"
+        echo "========================================"
+        build_cannon
+        build_portfolio
+        deploy_hosting
+        ;;
     bubbles)
         echo "========================================"
         echo "  Deploying Face Bubbles"
@@ -837,7 +914,7 @@ case "${1:-all}" in
         ;;
     *)
         echo "Unknown command: $1"
-        echo "Usage: ./deploy.sh [all|portfolio|email|moments|collector|workbook|playball|canitwo|recipebox|psx|solra|myreadingbuddy|mise|seasonal-box|narrative-lab|gatekeeper|tophat|party|swarm|casino|daybook|whistle|bubbles|roy|weather|verdict|subdomains|ezpayze|firestore|storage]"
+        echo "Usage: ./deploy.sh [all|portfolio|email|moments|collector|workbook|playball|canitwo|recipebox|psx|solra|myreadingbuddy|mise|seasonal-box|narrative-lab|gatekeeper|tophat|party|swarm|casino|lorekeeper|daybook|whistle|cannon|bubbles|roy|weather|verdict|subdomains|ezpayze|firestore|storage]"
         exit 1
         ;;
 esac

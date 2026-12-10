@@ -6,7 +6,9 @@
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",
-    "build:web": "expo export -p web --clear"
+    "build:web": "expo export -p web --clear",
+    "test": "node --test test/*.test.js",
+    "build:notlightsky": "node scripts/build-notlightsky.mjs"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

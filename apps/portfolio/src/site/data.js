@@ -9,7 +9,7 @@ import { DOMAINS, hostFor, linkFor } from "./domains";
 
 export const PROFILE = {
   name: "Josh Cocciardi",
-  role: "Technical Implementation Manager",
+  role: "Technical Program Manager",
   company: "Casap",
   location: "Greater NYC",
   email: "joshua.cocciardi@gmail.com",
@@ -22,11 +22,11 @@ export const PROFILE = {
 export const EXPERIENCE = [
   {
     company: "Casap",
-    role: "Technical Implementation Manager",
+    role: "Technical Program Manager",
     when: "2025 to now",
     current: true,
     summary:
-      "I take new customers from signed contract to live. That means scoping the integration, mapping their data and workflows onto the platform, coordinating engineering on both sides, and staying on until the launch is boring.",
+      "Casap is a fintech platform that automates card dispute management for credit unions and financial institutions. I lead end-to-end client implementations, scoping and coordinating integrations across core banking systems (Symitar, Corelation Keystone, Fiserv DNA/XP2, FIS), card processors like Velera and Visa DPS, and digital banking platforms such as Alkami, Lumin, and Q2. Day to day, I keep engineering, operations, vendors, and client teams aligned from discovery through UAT, go-live, and post-launch.",
   },
   {
     company: "Riskified",
@@ -272,6 +272,17 @@ const PROJECTS = [
     link: "/projects/swarmbreak",
   },
   {
+    id: "crowd-cannon",
+    host: "joshcocciardi.com/cannon",
+    kind: "play",
+    title: "Crowd Cannon",
+    blurb: "Fire a crowd through multiplier gates and swamp the enemy fort. Made for a phone.",
+    description:
+      "Hold to fire and slide to aim. Every runner that goes through a ×3 gate comes out as three, while the red army pours out of its fort with brutes and giant ogres. Smash barricades to reach gold bonus gates, unlock bruisers and bombers for your squad, and take on a boss fort every fifth level.",
+    tech: ["Three.js", "WebGL", "Web Audio"],
+    link: "/projects/crowd-cannon",
+  },
+  {
     id: "casino",
     host: "joshcocciardi.com/casino",
     kind: "play",
@@ -424,6 +435,7 @@ const FRAMES = {
   "swing-coach": require("../assets/reel/swing-coach.jpg"),
   "tophat-spears": require("../assets/reel/tophat-spears.jpg"),
   swarmbreak: require("../assets/reel/swarmbreak.jpg"),
+  "crowd-cannon": require("../assets/reel/crowd-cannon.jpg"),
   casino: require("../assets/reel/casino.jpg"),
   parkday: require("../assets/reel/parkday.jpg"),
   canitwo: require("../assets/reel/canitwo.jpg"),

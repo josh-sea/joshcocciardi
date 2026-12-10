@@ -31,6 +31,9 @@
 #   - weather    → josh-cocciardi-weather.web.app (apps/weather/dist, the Expo
 #                   web export), deployed in its own step with its own
 #                   functions codebase (weather-api holds the API keys).
+#   - notlightsky → josh-cocciardi-notlightsky.web.app (apps/weather/dist-notlightsky,
+#                   the same app built as notlight sky), deployed with Weather
+#                   and sharing its weather-api function.
 #   - verdict    → josh-cocciardi-verdict.web.app (apps/verdict/dist, the Expo
 #                   web export), deployed in its own step with its own
 #                   functions codebase (TMDB proxy and friend fan-out).
@@ -258,6 +261,19 @@ jobs:
       - name: Test Whistle Rig
         run: node apps/portfolio/test/whistle.test.mjs
 
+      # Crowd Cannon: levels, gates, spinners, upgrades, saves.
+      # Plain modules, no install needed.
+      - name: Test Crowd Cannon
+        run: node apps/portfolio/test/crowd-cannon.test.mjs
+
+      # Lorekeeper: the rules engine (dice, checks, attacks, spells, dying,
+      # rests, levels), the hash-chained event log, the wiki graph, every DM
+      # tool and its rollback on refusal, the tool schemas, the context the
+      # model sees, and the page's renderer. Rigged dice, no install. The DM
+      # loop against a fake Claude API runs after the functions install below.
+      - name: Test Lorekeeper engine
+        run: node functions/test/lorekeeper-pure.test.mjs
+
       # Face Bubbles: the round, shared seeds, face smoothing, rooms and
       # rankings. Plain modules, no install needed. The database rules
       # behind rooms with friends have an emulator suite CI does not run;
@@ -267,7 +283,7 @@ jobs:
 
       - name: Copy static apps into portfolio
         run: |
-          for app in playball canitwo recipebox psx solra disney-trivia tophat-spears party-room swarmbreak casino daybook whistle face-bubbles; do
+          for app in playball canitwo recipebox psx solra disney-trivia tophat-spears party-room swarmbreak casino daybook whistle crowd-cannon lorekeeper face-bubbles; do
             mkdir -p "apps/portfolio/public/projects/$app"
             rm -rf "apps/portfolio/public/projects/$app"
             cp -r "apps/$app" "apps/portfolio/public/projects/$app"
@@ -305,6 +321,12 @@ jobs:
         working-directory: functions
         run: npm ci
 
+      # Lorekeeper's DM tool loop driven by a scripted fake of the Claude
+      # API: request shape, tool results, refusals, truncation, and that the
+      # model's claims never reach the sheets. No key, no network.
+      - name: Test Lorekeeper DM loop
+        run: node functions/test/lorekeeper-loop.test.mjs
+
       # EzPayze: unit tests (schedule, plans, wording, tokens, billing), then
       # build its functions codebase and web app. Rules and end-to-end suites
       # need the emulators; see apps/ezpayze/README.md.
@@ -339,7 +361,9 @@ jobs:
         working-directory: apps/weather
         run: |
           npm ci
+          npm test
           npx expo export -p web --clear
+          npm run build:notlightsky
 
       - name: Test Weather functions
         working-directory: apps/weather/functions
@@ -407,7 +431,9 @@ jobs:
         run: |
           npx firebase-tools@13 hosting:sites:get josh-cocciardi-weather --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
             || npx firebase-tools@13 hosting:sites:create josh-cocciardi-weather --project josh-cocciardi --non-interactive
-          npx firebase-tools@13 deploy --only hosting:weather,functions:weather --project josh-cocciardi --non-interactive --force
+          npx firebase-tools@13 hosting:sites:get josh-cocciardi-notlightsky --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
+            || npx firebase-tools@13 hosting:sites:create josh-cocciardi-notlightsky --project josh-cocciardi --non-interactive
+          npx firebase-tools@13 deploy --only hosting:weather,hosting:notlightsky,functions:weather --project josh-cocciardi --non-interactive --force
 
       # Creates the Hosting site the first time.
       - name: Deploy Verdict

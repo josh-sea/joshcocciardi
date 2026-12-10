@@ -282,6 +282,16 @@
         }
       }
     },
+    "lorekeeper": {
+      "live": {
+        ".read": false,
+        ".write": false,
+        "$cid": {
+          ".read": "auth != null && $cid.matches(/^[A-Za-z0-9]{20}$/)",
+          ".write": false
+        }
+      }
+    },
     "bubbles": {
       "rooms": {
         ".read": false,

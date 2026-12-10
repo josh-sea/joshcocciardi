@@ -1,0 +1,128 @@
+/* The balloon a contact link turns into (Balloon.jsx). These live on <body>,
+   outside .site, so every color arrives as an inline custom property. */
+
+.balloon {
+  position: fixed;
+  z-index: 300;
+  cursor: crosshair;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+  transform-origin: 50% 50%;
+}
+.balloon-skin {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px 8%;
+  text-align: center;
+  font-weight: 700;
+  line-height: 1.1;
+  border-radius: 50% 50% 47% 47% / 58% 58% 42% 42%;
+  background:
+    radial-gradient(ellipse 22% 16% at 32% 24%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 100%),
+    radial-gradient(circle at 60% 70%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.22) 100%),
+    var(--bal);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+/* A fat-finger margin so a moving balloon can actually be caught. */
+.balloon::before { content: ""; position: absolute; inset: -22px; border-radius: 50%; }
+.balloon-knot {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 0;
+  height: 0;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-bottom: 9px solid var(--bal);
+  border-top: 0;
+}
+/* The ribbon is drawn in screen coordinates under the balloon. */
+.balloon-ribbon {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 299;
+  pointer-events: none;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.18));
+}
+
+/* Popped: rubber shards and a comic-book word. */
+.balloon-shard {
+  position: fixed;
+  z-index: 301;
+  width: 9px;
+  height: 6px;
+  margin: -3px 0 0 -4px;
+  border-radius: 3px 1px;
+  pointer-events: none;
+  animation: balloon-shard 0.6s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+}
+@keyframes balloon-shard {
+  to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(0.6); opacity: 0; }
+}
+.balloon-popword {
+  position: fixed;
+  z-index: 302;
+  pointer-events: none;
+  font: 800 26px/1 "Schibsted Grotesk", system-ui, sans-serif;
+  color: #fff;
+  -webkit-text-stroke: 1.5px #1c1c22;
+  transform: translate(-50%, -50%);
+  animation: balloon-popword 0.65s cubic-bezier(0.2, 1.5, 0.4, 1) forwards;
+}
+@keyframes balloon-popword {
+  0% { transform: translate(-50%, -50%) scale(0.3) rotate(-10deg); opacity: 0; }
+  30% { transform: translate(-50%, -50%) scale(1.2) rotate(4deg); opacity: 1; }
+  100% { transform: translate(-50%, -90%) scale(1) rotate(0); opacity: 0; }
+}
+
+.balloon-puff {
+  position: fixed;
+  z-index: 299;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: var(--puff);
+  animation: balloon-puff 0.7s ease-out forwards;
+}
+@keyframes balloon-puff {
+  from { transform: scale(0.5); opacity: 0.7; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+
+.balloon-gone { visibility: hidden; }
+.balloon-boop { animation: balloon-boop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@keyframes balloon-boop {
+  0% { transform: scale(0) rotate(-12deg); opacity: 0; }
+  55% { transform: scale(1.2) rotate(4deg); opacity: 1; }
+  78% { transform: scale(0.93) rotate(-1deg); }
+  100% { transform: none; }
+}
+
+.balloon-spark {
+  position: fixed;
+  z-index: 301;
+  pointer-events: none;
+  margin: -8px 0 0 -6px;
+  font: 700 15px/1 system-ui, sans-serif;
+  color: #ebae7e;
+  animation: balloon-spark 0.75s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+html[data-site-theme="dark"] .balloon-spark { color: #3bea7a; }
+@keyframes balloon-spark {
+  0% { transform: translate(0, 0) scale(0.3) rotate(0); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(160deg); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .balloon-boop, .balloon-spark { animation: none; }
+}

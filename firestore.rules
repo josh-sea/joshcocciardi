@@ -1369,6 +1369,29 @@ service cloud.firestore {
       allow read: if vSignedIn();
       allow write: if false;
     }
+    // ── Lorekeeper (AI Dungeon Master) ─────────────────────────────────────
+    // Every write comes from the lk* Cloud Functions through the Admin SDK,
+    // so no client may write anything here: not a hit point, not a roll, not
+    // an event in the log, not a wiki fact. Members of a campaign may read
+    // its sheets, its log and the party half of its wiki. The DM half of the
+    // wiki (wiki_dm), creatures' full sheets (npcs), spend, join codes and
+    // the API key are readable by no client at all.
+    function lkMember(cid) {
+      return request.auth != null
+        && request.auth.uid in get(/databases/$(database)/documents/lk_campaigns/$(cid)).data.memberUids;
+    }
+    match /lk_campaigns/{cid} {
+      allow get: if request.auth != null && request.auth.uid in resource.data.memberUids;
+      allow list: if request.auth != null && request.auth.uid in resource.data.memberUids;
+      allow write: if false;
+      match /actors/{id} { allow read: if lkMember(cid); allow write: if false; }
+      match /events/{id} { allow read: if lkMember(cid); allow write: if false; }
+      match /wiki/{slug} { allow read: if lkMember(cid); allow write: if false; }
+      match /{other}/{id} { allow read, write: if false; }
+    }
+    match /lk_codes/{code} { allow read, write: if false; }
+    match /lk_secrets/{id} { allow read, write: if false; }
+
     match /verdict_reports/{id} {
       allow create: if vSignedIn()
         && request.resource.data.reporterUid == request.auth.uid
@@ -1399,6 +1422,7 @@ service cloud.firestore {
         && !collection.matches('weather_.*')
         && !collection.matches('daybook_.*')
         && !collection.matches('verdict_.*')
+        && !collection.matches('lk_.*')
         && collection != 'work_private'
         && collection != 'contact_messages';
     }

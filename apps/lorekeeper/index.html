@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lorekeeper</title>
+<meta name="description" content="A fantasy tabletop adventure with an AI Dungeon Master that tells the story, while a rules engine rolls every die and keeps every hit point honest.">
+<meta name="theme-color" content="#16120d">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/lorekeeper.css">
+</head>
+<body data-screen="loading">
+<main id="app">
+
+  <section id="loading" class="screen center"><p class="muted">Lighting the candles…</p></section>
+
+  <section id="signin" class="screen center">
+    <div class="brand"><div class="sigil" aria-hidden="true">&#x1F56F;️</div><h1>Lorekeeper</h1>
+      <p class="tag">An AI Dungeon Master that tells the story. A rules engine that rolls every die.</p></div>
+    <button id="btn-signin" class="primary">Sign in with Google</button>
+    <ul class="pitch">
+      <li><b>The engine owns the numbers.</b> Hit points, dice, spell slots and gold change only by the rules, and every roll is in the log with all its dice.</li>
+      <li><b>The DM owns the story.</b> It describes, voices and decides what lies behind the door.</li>
+      <li><b>The wiki is canon.</b> Once a place or person is described it is written down, so the knob stays hot for everyone.</li>
+    </ul>
+  </section>
+
+  <section id="home" class="screen">
+    <header class="top"><h1>Lorekeeper</h1><span class="spacer"></span><span id="whoami" class="muted"></span><button id="btn-signout" class="ghost">Sign out</button></header>
+    <div class="cols">
+      <div class="card">
+        <h2>Your campaigns</h2>
+        <ul id="campaigns" class="list"></ul>
+        <p id="no-campaigns" class="muted" hidden>None yet. Join one with a code, or start one.</p>
+      </div>
+      <div class="card">
+        <h2>Join a table</h2>
+        <form id="form-join" class="stack">
+          <label>Code <input id="join-code" maxlength="8" autocomplete="off" placeholder="ABC123" required></label>
+          <label>Your name <input id="join-name" maxlength="30" required></label>
+          <button class="primary">Join</button>
+        </form>
+      </div>
+      <div class="card admin-only" hidden>
+        <h2>Start a campaign</h2>
+        <form id="form-new" class="stack">
+          <label>Name <input id="new-name" maxlength="60" required placeholder="The Lantern Road"></label>
+          <label>Premise <textarea id="new-premise" maxlength="1200" rows="4" placeholder="A river town where the mill wheel stopped turning the night the miller vanished…"></textarea></label>
+          <label>Tone <input id="new-tone" maxlength="200" placeholder="heroic adventure, light humour, PG"></label>
+          <label>Your name at the table <input id="new-player" maxlength="30" required></label>
+          <button class="primary">Create</button>
+        </form>
+      </div>
+      <div class="card admin-only" hidden>
+        <h2>DM key</h2>
+        <p class="muted">The Anthropic API key the DM runs on. Stored server-side; this page can never read it back.</p>
+        <form id="form-key" class="stack">
+          <input id="api-key" type="password" autocomplete="off" placeholder="sk-ant-…">
+          <div class="row"><button class="primary">Save key</button><button type="button" id="btn-check-key" class="ghost">Check key</button></div>
+          <p id="key-status" class="muted"></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section id="builder" class="screen">
+    <header class="top"><button class="ghost back">← Campaigns</button><h1>New character</h1></header>
+    <form id="form-char" class="card builder">
+      <label>Name <input id="ch-name" maxlength="40" required></label>
+      <fieldset><legend>Race</legend><div id="ch-races" class="choices"></div></fieldset>
+      <fieldset><legend>Class</legend><div id="ch-classes" class="choices"></div></fieldset>
+      <fieldset><legend>Abilities <small class="muted">assign 15, 14, 13, 12, 10, 8 once each</small></legend><div id="ch-scores" class="scores"></div></fieldset>
+      <fieldset><legend>Skills <small id="ch-skill-count" class="muted"></small></legend><div id="ch-skills" class="choices small"></div></fieldset>
+      <label>A line about them <input id="ch-desc" maxlength="300" placeholder="A retired soldier with a soft spot for stray dogs"></label>
+      <p id="ch-error" class="error"></p>
+      <button class="primary">Create character</button>
+    </form>
+  </section>
+
+  <section id="play" class="screen">
+    <header class="top">
+      <button class="ghost back">←</button>
+      <h1 id="camp-name"></h1>
+      <span id="camp-when" class="muted"></span>
+      <span class="spacer"></span>
+      <span id="camp-code" class="code" title="Join code"></span>
+      <button id="btn-settings" class="ghost owner-only" hidden title="Settings">⚙️</button>
+    </header>
+    <div id="combat" class="combat" hidden></div>
+    <div class="table">
+      <div class="story">
+        <div id="log" class="log" aria-live="polite"></div>
+        <div id="live" class="live" hidden><div class="live-who"></div><div class="live-text"></div></div>
+        <div id="lobby" class="lobby card" hidden></div>
+        <form id="form-turn" class="turn">
+          <textarea id="turn-text" rows="2" maxlength="1500" placeholder="What do you do?"></textarea>
+          <button class="primary" id="btn-act">Act</button>
+        </form>
+        <p id="turn-error" class="error"></p>
+      </div>
+      <aside class="side">
+        <nav class="tabs">
+          <button data-tab="sheet" class="on">Sheet</button><button data-tab="party">Party</button><button data-tab="wiki">Wiki</button><button data-tab="ledger">Ledger</button>
+        </nav>
+        <div id="tab-sheet" class="tab"></div>
+        <div id="tab-party" class="tab" hidden></div>
+        <div id="tab-wiki" class="tab" hidden><input id="wiki-search" placeholder="Search the wiki"><div id="wiki-list"></div><div id="wiki-page"></div></div>
+        <div id="tab-ledger" class="tab" hidden>
+          <p>Every roll, change and fact is an event in an append-only log. Each event carries the hash of the one before it, so no past event can be edited, dropped or reordered without breaking the chain.</p>
+          <p id="ledger-head" class="mono"></p>
+          <button id="btn-verify" class="ghost">Verify the whole log</button>
+          <p id="ledger-result"></p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <dialog id="dlg-settings">
+    <form method="dialog" class="stack">
+      <h2>Campaign settings</h2>
+      <label>DM model <select id="set-model"><option value="claude-opus-5-5">Claude Opus 5.5 (best)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (faster, cheaper)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (fastest, cheapest)</option></select></label>
+      <label>Effort <select id="set-effort"><option>low</option><option>medium</option><option>high</option></select></label>
+      <label>Daily budget (USD) <input id="set-budget" type="number" min="0" max="100" step="0.5"></label>
+      <label>Tone <input id="set-tone" maxlength="200"></label>
+      <div class="row"><button value="cancel" class="ghost">Cancel</button><button id="btn-save-settings" value="save" class="primary">Save</button></div>
+    </form>
+  </dialog>
+
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

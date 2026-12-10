@@ -58,6 +58,19 @@ exports.nlRescore = narrative.nlRescore;
 exports.nlDeleteItem = narrative.nlDeleteItem;
 exports.nlPublic = narrative.nlPublic;
 
+// Lorekeeper: the AI Dungeon Master. A rules engine owns dice, stats and the
+// hash-chained event log; the model narrates and keeps the wiki through tools.
+const lorekeeper = require('./lorekeeper');
+exports.lkCreateCampaign = lorekeeper.lkCreateCampaign;
+exports.lkJoin = lorekeeper.lkJoin;
+exports.lkCreateCharacter = lorekeeper.lkCreateCharacter;
+exports.lkBegin = lorekeeper.lkBegin;
+exports.lkTurn = lorekeeper.lkTurn;
+exports.lkVerify = lorekeeper.lkVerify;
+exports.lkSettings = lorekeeper.lkSettings;
+exports.lkSetKey = lorekeeper.lkSetKey;
+exports.lkKeyStatus = lorekeeper.lkKeyStatus;
+
 // Park Planner: the Disney World wait-time collector. An HTTPS endpoint a
 // GitHub Actions cron calls every five minutes, rather than onSchedule, for
 // the same reason seasonalbox has no cron: Cloud Scheduler is not enabled on

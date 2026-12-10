@@ -1,9 +1,12 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, useWindowDimensions } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Platform, ActivityIndicator, Linking, useWindowDimensions } from 'react-native';
 import Svg, { Path, Line } from 'react-native-svg';
 import ConditionIcon from './ConditionIcon';
+import WeatherMap from './WeatherMap';
+import { WEATHER_URL } from '../utils/flavor';
+import useRadar from '../utils/useRadar';
 
-// "Go dark": a single-page forecast in the classic layout this app was meant
+// notlight sky: a single-page forecast in the classic layout this app was meant
 // to rebuild. Everything here reads Pirate Weather's own fields (minutely,
 // hourly, daily and their summaries); times are shown in the location's own
 // time zone.
@@ -84,11 +87,14 @@ const intensityToLevel = (p) => {
   return 1;
 };
 
-const NextHourChart = ({ minutes, width }) => {
+// `minutes` is drawn as the filled area; `compare` (optional) as a dashed line.
+const NextHourChart = ({ minutes, compare, width }) => {
   const h = 90;
   const w = Math.max(200, width);
-  const pts = minutes.map((m, i) => [(i / Math.max(1, minutes.length - 1)) * w, h - intensityToLevel(m.precipIntensity) * h]);
+  const toPts = (list) => list.map((m, i) => [(i / Math.max(1, list.length - 1)) * w, h - intensityToLevel(m.precipIntensity) * h]);
+  const pts = toPts(minutes);
   const area = `M0 ${h} ${pts.map(([x, y]) => `L${x.toFixed(1)} ${y.toFixed(1)}`).join(' ')} L${w} ${h} Z`;
+  const line = compare?.length ? toPts(compare).map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ') : null;
   return (
     <View style={styles.chartWrap}>
       <View>
@@ -97,6 +103,7 @@ const NextHourChart = ({ minutes, width }) => {
             <Line key={lvl} x1={0} x2={w} y1={h - lvl * h + 0.5} y2={h - lvl * h + 0.5} stroke="#555" strokeWidth={1} strokeDasharray="3 3" />
           ))}
           <Path d={area} fill="#7ea7dd" />
+          {line && <Path d={line} fill="none" stroke="#7a4fb0" strokeWidth={1.5} strokeDasharray="4 3" />}
           <Line x1={0} x2={w} y1={h} y2={h} stroke="#555" strokeWidth={1} />
         </Svg>
         <View style={[styles.chartTicks, { width: w }]}>
@@ -181,7 +188,6 @@ const DarkView = ({
   onUseCurrentLocation,
   onChooseLocation,
   onOpenSettings,
-  onExit,
 }) => {
   const { width } = useWindowDimensions();
   const [metric, setMetric] = useState('temp');
@@ -202,13 +208,30 @@ const DarkView = ({
   }, [hours]);
 
   const minutes = weatherData.minutely?.data || [];
-  const rainSoon = minutes.some((m) => (m.precipIntensity || 0) >= 0.005);
+  const pirateRainSoon = minutes.some((m) => (m.precipIntensity || 0) >= 0.005);
+
+  // Our own radar nowcast (US only, web only). When it's there it drives the
+  // next-hour graph and line, the way Dark Sky's did; Pirate Weather's
+  // minute forecast is drawn dashed alongside for comparison.
+  const noun = ['rain', 'snow', 'sleet'].includes(c.precipType) ? c.precipType : c.temperature <= 32 ? 'snow' : 'rain';
+  const radar = useRadar(location.latitude, location.longitude, { refreshKey: c.time, noun });
+  const radarData = radar.status === 'ready' ? radar.data : null;
+  const radarMinutes = radarData?.result.minutes;
+  const radarRainSoon = !!radarMinutes?.some((m) => m.probability >= 0.15 && m.intensity > 0);
+  const rainSoon = pirateRainSoon || radarRainSoon;
 
   const days = (weatherData.daily?.data || []).slice(0, 8);
   const weekLow = Math.min(...days.map((d) => d.temperatureLow ?? d.temperatureMin));
   const weekHigh = Math.max(...days.map((d) => d.temperatureHigh ?? d.temperatureMax));
   const headline = weatherData.hourly?.summary || weatherData.minutely?.summary || '';
-  const nextHour = weatherData.minutely?.summary;
+  const nextHour = radarData ? radarData.result.summary : weatherData.minutely?.summary;
+  // The map runs the full width of the page (inside any scrollbar).
+  const scrollRef = useRef(null);
+  const [pageWidth, setPageWidth] = useState(width);
+  const measure = () => {
+    const node = scrollRef.current?.getScrollableNode?.();
+    setPageWidth(node?.clientWidth || width);
+  };
   const metricDef = HOURLY_METRICS.find((m) => m.id === metric) || HOURLY_METRICS[0];
   const uv = r(c.uvIndex);
 
@@ -217,6 +240,11 @@ const DarkView = ({
       {/* Top bar */}
       <View style={styles.topBar}>
         <View style={styles.topInner}>
+          {width >= 560 && (
+            <Text style={styles.wordmark} accessibilityRole="header">
+              notlight<Text style={styles.wordmarkSky}> sky</Text>
+            </Text>
+          )}
           <TouchableOpacity
             style={styles.iconButton}
             onPress={onUseCurrentLocation}
@@ -235,13 +263,10 @@ const DarkView = ({
           <TouchableOpacity style={styles.iconButton} onPress={onOpenSettings} accessibilityLabel="Settings">
             <Text style={styles.topGlyph}>☰</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.lightButton} onPress={onExit} accessibilityLabel="Go back to the classic view">
-            <Text style={styles.lightButtonText}>Go light</Text>
-          </TouchableOpacity>
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView ref={scrollRef} onLayout={measure} contentContainerStyle={styles.scroll}>
         {/* Current stats */}
         <View style={styles.stats}>
           <Stat label="Wind" value={`${r(c.windSpeed)} mph`} extra={
@@ -271,7 +296,14 @@ const DarkView = ({
         {rainSoon && (
           <View style={styles.nextHour}>
             {!!nextHour && nextHour !== headline && <Text style={styles.nextHourText}>{`Next hour: ${nextHour}`}</Text>}
-            <NextHourChart minutes={minutes} width={Math.min(contentWidth - 70, 380)} />
+            <NextHourChart
+              minutes={radarMinutes || minutes}
+              compare={radarMinutes ? minutes : null}
+              width={Math.min(contentWidth - 70, 380)}
+            />
+            {!!radarMinutes && (
+              <Text style={styles.chartKey}>Filled: our radar nowcast · Dashed: Pirate Weather</Text>
+            )}
           </View>
         )}
 
@@ -315,6 +347,31 @@ const DarkView = ({
           ))}
         </ScrollView>
 
+        {/* Map */}
+        {Platform.OS === 'web' && (
+          <View style={styles.mapSection}>
+            {!!radarData && (
+              <Text style={styles.radarNote}>
+                {radarData.result.movement ? `${radarData.result.movement.text}.` : 'No precipitation on radar nearby.'}
+              </Text>
+            )}
+            <View style={{ width: pageWidth, alignSelf: 'center' }}>
+              <WeatherMap
+                lat={location.latitude}
+                lon={location.longitude}
+                radar={radarData}
+                tz={tz}
+                width={pageWidth}
+              />
+            </View>
+            {!!radarData?.result.skill && (
+              <Text style={styles.radarFine}>
+                {`Self-check: projecting the radar from ${radarData.result.skill.minutes} minutes ago forward overlapped what radar shows now by ${r(radarData.result.skill.model * 100)}% (${r(radarData.result.skill.persistence * 100)}% if nothing had moved). Projections extrapolate motion only; storms that grow or fade will differ.`}
+              </Text>
+            )}
+          </View>
+        )}
+
         {/* Week */}
         {!!weatherData.daily?.summary && <Text style={styles.weekSummary}>{weatherData.daily.summary}</Text>}
         <View style={styles.week}>
@@ -332,7 +389,12 @@ const DarkView = ({
           ))}
         </View>
 
-        <Text style={styles.footer}>Forecast data from Pirate Weather</Text>
+        <Text style={styles.footer}>
+          {'notlight sky · Forecast data from Pirate Weather · '}
+          <Text style={styles.footerLink} onPress={() => Linking.openURL(WEATHER_URL)}>
+            Just the forecast, in plain words ↗
+          </Text>
+        </Text>
       </ScrollView>
     </View>
   );
@@ -356,8 +418,9 @@ const styles = StyleSheet.create({
   searchPill: { flex: 1, minWidth: 0, height: 36, borderRadius: 18, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginRight: 8 },
   searchText: { flex: 1, fontSize: 16, color: INK, textAlign: 'center' },
   searchGlyph: { fontSize: 18, color: INK, marginLeft: 6 },
-  lightButton: { height: 36, borderRadius: 6, backgroundColor: INK, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
-  lightButtonText: { color: '#fff', fontWeight: '600', fontSize: 13 },
+  wordmark: { fontSize: 19, fontWeight: '800', color: INK, letterSpacing: -0.5, marginRight: 4 },
+  wordmarkSky: { fontWeight: '300', color: '#6a5acd' },
+  footerLink: { color: '#4a6fa5', textDecorationLine: 'underline' },
 
   scroll: { paddingHorizontal: 16, paddingBottom: 40, width: '100%', maxWidth: 900, alignSelf: 'center' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingVertical: 12 },
@@ -417,6 +480,10 @@ const styles = StyleSheet.create({
   detailLabel: { fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: 0.5 },
   detailValue: { fontSize: 15, color: INK, marginTop: 2 },
 
+  chartKey: { fontSize: 11, color: MUTED, marginTop: 4 },
+  mapSection: { marginTop: 30, alignItems: 'center' },
+  radarNote: { fontSize: 15, color: INK, textAlign: 'center', marginBottom: 12, maxWidth: 560 },
+  radarFine: { fontSize: 11, color: MUTED, textAlign: 'center', marginTop: 8, maxWidth: 560, lineHeight: 16 },
   footer: { textAlign: 'center', color: MUTED, fontSize: 12, marginTop: 30 },
 });
 
