@@ -1,0 +1,12 @@
+{
+  "name": "Smash Run",
+  "short_name": "Smash Run",
+  "description": "Turn big and green and smash your way down the road with your whole body.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#12230f",
+  "theme_color": "#12230f",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

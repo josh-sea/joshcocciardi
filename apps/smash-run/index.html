@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smash Run</title>
+<meta name="description" content="Turn big and green, then march in place to stomp down the road. Jump, duck and dodge with your whole body and punch crates, cars and robots to bits. A camera game for the family.">
+<meta name="theme-color" content="#12230f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Smash Run">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<main id="home" class="screen">
+  <header class="brand">
+    <img src="icon.svg" alt="" class="logo">
+    <h1>Smash <em>Run</em></h1>
+    <p>Flex to turn big and green. March in place to stomp down the road, jump, duck and dodge with your whole body, and punch everything in your way to bits.</p>
+  </header>
+
+  <div class="stack">
+    <button id="playBtn" class="btn primary big">Play</button>
+    <button id="keysBtn" class="btn ghost">No camera? Play with the keyboard</button>
+  </div>
+  <p id="best" class="best"></p>
+
+  <section class="settings" aria-label="Settings">
+    <div class="setting">
+      <span>Level</span>
+      <div class="seg" data-key="level"><button data-v="easy">Easy (5 hearts)</button><button data-v="normal">Normal</button></div>
+    </div>
+    <div class="setting">
+      <span>Sound</span>
+      <div class="seg" data-key="sound"><button data-v="on">On</button><button data-v="off">Off</button></div>
+    </div>
+  </section>
+
+  <details class="about" open>
+    <summary>How to play</summary>
+    <p><b>Set up:</b> prop the phone or laptop up at about waist height and step back about two big steps, until the picture shows you from your head to your knees. A TV with screen mirroring is even better.</p>
+    <ul class="moves">
+      <li><b>💪 Flex</b> both fists up to transform.</li>
+      <li><b>🦵 March in place</b> to run. Faster knees, faster smashing. No room for your legs? Pump your arms.</li>
+      <li><b>👊 Punch</b> crates, cars and robots when they get close.</li>
+      <li><b>⬆️ Jump</b> over the striped barriers.</li>
+      <li><b>⬇️ Duck</b> under the red girders.</li>
+      <li><b>↔️ Step or lean</b> to the side to dodge boulders.</li>
+    </ul>
+    <p>Nothing comes at you while you stand still, so you can always stop and catch your breath.</p>
+    <p><b>Keyboard:</b> arrows or WASD to change lanes, jump and duck, F or Enter to punch. You run on your own.</p>
+    <p><b>Private:</b> the body tracker runs on this device. Your camera is never uploaded or recorded.</p>
+  </details>
+</main>
+
+<main id="play" class="play" hidden>
+  <canvas id="stage"></canvas>
+  <video id="cam" playsinline muted></video>
+  <div class="bar">
+    <button id="quitBtn" class="chip" aria-label="Back to the start">✕</button>
+    <button id="muteBtn" class="chip" aria-label="Sound on or off">🔊</button>
+  </div>
+  <div id="over" class="over" hidden>
+    <div class="card">
+      <h2 id="overTitle">Smashed it!</h2>
+      <div class="stats">
+        <div><b id="oScore">0</b><span>score</span></div>
+        <div><b id="oDist">0 m</b><span>run</span></div>
+        <div><b id="oSmash">0</b><span>smashed</span></div>
+      </div>
+      <p id="oBest" class="best"></p>
+      <button id="againBtn" class="btn primary big">Run again</button>
+      <button id="homeBtn" class="btn ghost">Home</button>
+    </div>
+  </div>
+</main>
+
+<main id="error" class="screen" hidden>
+  <h2>Hmm.</h2>
+  <p id="errorText" class="lead"></p>
+  <button class="btn primary" id="errorBack">Back</button>
+</main>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

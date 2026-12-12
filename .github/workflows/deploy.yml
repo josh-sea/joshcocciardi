@@ -281,9 +281,14 @@ jobs:
       - name: Test Face Bubbles
         run: node apps/portfolio/test/face-bubbles.test.mjs
 
+      # Smash Run: reading moves from pose landmarks, and the run itself.
+      # Plain modules, no install needed.
+      - name: Test Smash Run
+        run: node apps/portfolio/test/smash-run.test.mjs
+
       - name: Copy static apps into portfolio
         run: |
-          for app in playball canitwo recipebox psx solra disney-trivia tophat-spears party-room swarmbreak casino daybook whistle crowd-cannon lorekeeper face-bubbles; do
+          for app in playball canitwo recipebox psx solra disney-trivia tophat-spears party-room swarmbreak casino daybook whistle crowd-cannon lorekeeper face-bubbles smash-run; do
             mkdir -p "apps/portfolio/public/projects/$app"
             rm -rf "apps/portfolio/public/projects/$app"
             cp -r "apps/$app" "apps/portfolio/public/projects/$app"

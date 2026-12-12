@@ -114,6 +114,10 @@
           "destination": "/projects/face-bubbles/index.html"
         },
         {
+          "source": "/projects/smash-run/**",
+          "destination": "/projects/smash-run/index.html"
+        },
+        {
           "source": "!/projects/**",
           "destination": "/index.html"
         }
@@ -329,6 +333,15 @@
           ]
         },
         {
+          "source": "/projects/smash-run/**/*.@(js|css)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
           "source": "/projects/tophat-spears/**/*.@(js|css)",
           "headers": [
             {
@@ -426,6 +439,11 @@
         {
           "source": "/bubbles",
           "destination": "/projects/face-bubbles/",
+          "type": 301
+        },
+        {
+          "source": "/smash",
+          "destination": "/projects/smash-run/",
           "type": 301
         },
         {
