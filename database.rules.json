@@ -364,6 +364,9 @@
             "startAt": {
               ".validate": "newData.isNumber()"
             },
+            "theme": {
+              ".validate": "newData.isString() && newData.val().matches(/^(classic|elf|rhino|unicorn)$/)"
+            },
             "$other": {
               ".validate": false
             }

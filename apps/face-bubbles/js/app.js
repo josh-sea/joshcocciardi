@@ -4,13 +4,14 @@ import * as G from './game.js';
 import * as L from './lobby.js';
 import * as sfx from './sfx.js';
 import * as clips from './clips.js';
+import * as T from './themes.js';
 import { createRenderer } from './draw.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
   canvas: $('canvas'), cam: $('cam'), tiles: $('tiles'),
   startBtn: $('startBtn'), statusLine: $('statusLine'), codeChip: $('codeChip'),
-  micBtn: $('micBtn'), speakerBtn: $('speakerBtn'), flipBtn: $('flipBtn'), leaveBtn: $('leaveBtn'),
+  themeBtn: $('themeBtn'), micBtn: $('micBtn'), speakerBtn: $('speakerBtn'), flipBtn: $('flipBtn'), leaveBtn: $('leaveBtn'),
   review: $('review'), reviewTitle: $('reviewTitle'), reviewStats: $('reviewStats'), reviewVideo: $('reviewVideo'),
   reviewChoose: $('reviewChoose'), reviewKept: $('reviewKept'), board: $('board'),
   viewer: $('viewer'), viewerVideo: $('viewerVideo'), viewerTitle: $('viewerTitle'), viewerSub: $('viewerSub'),
@@ -24,9 +25,28 @@ const renderer = createRenderer(el.canvas);
 
 const SETTINGS_KEY = 'face-bubbles:settings';
 const NAME_KEY = 'face-bubbles:name';
-const settings = { secs: 30, bombs: 'on', distance: 'close', mic: 'on' };
+const settings = { secs: 30, bombs: 'on', distance: 'close', mic: 'on', theme: 'classic' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch {}
 settings.secs = G.ROUND_LENGTHS.includes(Number(settings.secs)) ? Number(settings.secs) : 30;
+if (!T.THEMES[settings.theme]) settings.theme = 'classic';
+
+/* The theme picker on the home screen. */
+const themeGrid = $('themeGrid');
+function paintThemes() {
+  themeGrid.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.theme === settings.theme)));
+}
+themeGrid.innerHTML = T.THEME_IDS.map((id) => {
+  const th = T.THEMES[id];
+  return `<button class="theme" data-theme="${id}"><span class="emoji">${th.emoji}</span><b>${th.name}</b><small>${th.blurb}</small></button>`;
+}).join('');
+themeGrid.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-theme]');
+  if (!b) return;
+  settings.theme = b.dataset.theme;
+  saveSettings();
+  paintThemes();
+});
+paintThemes();
 
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
 
@@ -84,6 +104,7 @@ const S = {
   lastClip: null,
   roundSecs: 30,
   roundBombs: true,
+  theme: 'classic',    // what is showing now: your pick, or the round's
   // rooms
   net: null, room: null, uid: null, sid: L.makeSid(), name: '', seenN: 0, myRoundN: 0,
   outgoing: null, friendsMuted: false, micOn: true, peerViews: new Map(), lastResultsN: 0,
@@ -168,14 +189,41 @@ function fitCanvas() {
 if ('ResizeObserver' in window) new ResizeObserver(fitCanvas).observe(stage);
 window.addEventListener('resize', fitCanvas);
 
-async function loadDetector() {
-  const kind = settings.distance === 'far' ? 'far' : 'close';
+/* Costumes need the face mesh; plain bubbles use the lighter face finder,
+ * or the body tracker from across the room. */
+const detectorKind = (theme) => (T.themeOf(theme).mesh ? 'mesh' : settings.distance === 'far' ? 'far' : 'close');
+
+let loadingKind = null;
+async function loadDetector(theme = S.theme) {
+  const kind = detectorKind(theme);
   if (S.detector && S.detectorKind === kind) return;
-  S.loading = kind === 'far' ? 'Loading the body tracker…' : 'Loading the face finder…';
-  const { loadDetector: load } = await import('./vision.js');
-  S.detector = await load(kind);
-  S.detectorKind = kind;
-  S.loading = '';
+  if (loadingKind === kind) return;
+  loadingKind = kind;
+  S.loading = kind === 'far' ? 'Loading the body tracker…' : kind === 'mesh' ? 'Loading the costume tracker…' : 'Loading the face finder…';
+  try {
+    const { loadDetector: load } = await import('./vision.js');
+    const det = await load(kind);
+    // Only switch if this is still the one we want.
+    if (detectorKind(S.theme) === kind) {
+      S.detector = det;
+      S.detectorKind = kind;
+      S.faces = [];
+    }
+  } finally {
+    if (loadingKind === kind) loadingKind = null;
+    S.loading = '';
+  }
+}
+
+function setTheme(theme) {
+  S.theme = T.THEMES[theme] ? theme : 'classic';
+  paintThemeBtn();
+  if (S.stream) loadDetector(S.theme).then(updateStartButton).catch(() => toast('Could not load the tracker for that theme.'));
+}
+
+function paintThemeBtn() {
+  el.themeBtn.textContent = T.themeOf(S.theme).emoji;
+  el.themeBtn.title = `Theme: ${T.themeOf(S.theme).name}. Tap to change.`;
 }
 
 async function keepAwake() {
@@ -202,7 +250,7 @@ function loop(now) {
   if (S.detector && el.cam.readyState >= 2 && now - lastDetect > 12) {
     lastDetect = now;
     try {
-      seen = S.detector.detect(el.cam, now).map((f) => ({ x: mirror() ? 1 - f.x : f.x, y: f.y, r: f.r }));
+      seen = S.detector.detect(el.cam, now).map((f) => (mirror() ? T.mirrorFace(f) : f));
     } catch (e) { console.warn(e); }
     const { fw, fh } = G.frameUnits(renderer.width, renderer.height);
     S.faces = G.smoothFaces(S.faces, seen, { fw, fh });
@@ -216,13 +264,15 @@ function loop(now) {
     const n = Math.ceil(left / 1000);
     if (n !== S.lastCount && n >= 1 && n <= 3) { sfx.beep(false); S.lastCount = n; }
     if (left <= 0) beginPlaying();
-    else if (n > 3) overlay = { dim: 0.3, big: 'Ready?', small: S.mode === 'room' ? 'Everyone plays at once' : 'Find the bubbles with your face' };
+    else if (n > 3) overlay = { dim: 0.3, big: 'Ready?', small: T.themeOf(S.theme).countdown, tiny: S.mode === 'room' ? 'Everyone plays at once' : '' };
     else overlay = { dim: 0.25, big: String(n), pop: (left % 1000) / 1000, small: 'Get ready!' };
   }
 
+  const { fw, fh } = G.frameUnits(renderer.width, renderer.height);
+  const hitters = T.hitters(S.theme, G.liveFaces(S.faces), fw, fh);
   let events = [];
   if (S.phase === 'playing' && S.game) {
-    events = G.step(S.game, dt, G.liveFaces(S.faces));
+    events = G.step(S.game, dt, hitters);
     for (const ev of events) handleEvent(ev);
     if (t < S.goAt + 700) overlay = { big: 'GO!', color: '#3ddc97', pop: (t - S.goAt) / 700 };
     const left = G.timeLeft(S.game);
@@ -232,19 +282,20 @@ function loop(now) {
   if (S.phase === 'ending' || S.phase === 'review') {
     if (S.phase === 'ending') {
       const g = S.game;
-      overlay = { dim: 0.45, big: String(g ? g.score : 0), small: g && g.score === 1 ? 'point!' : 'points!', tiny: endLine(g) };
+      overlay = { dim: 0.45, big: String(g ? g.score : 0), small: g && g.score === 1 ? 'point!' : 'points!', tiny: endLine(g, S.theme) };
       if (t >= S.endAt) finishRound();
     }
   }
 
   if (S.phase === 'idle') {
     if (S.loading) overlay = { dim: 0.35, small: S.loading };
-    else if (!S.faces.some((f) => !f.missing) && S.detector) overlay = { tiny: settings.distance === 'far' ? 'Step back so your whole upper body shows' : 'Get your face in the picture' };
+    else if (!S.faces.some((f) => !f.missing) && S.detector) overlay = { tiny: S.detectorKind === 'far' ? 'Step back so your whole upper body shows' : 'Get your face in the picture' };
+    else if (S.theme === 'elf' && S.faces.some((f) => !f.missing && f.w && !T.mouthIsOpen(f))) overlay = { tiny: 'Open wide! Your mouth glows when it can eat' };
   }
 
   const hot = new Set();
   if (S.game && S.phase === 'playing') {
-    for (const f of S.faces) if (S.game.bubbles.some((b) => G.touches(f, b, S.game.fw, S.game.fh))) hot.add(f.id);
+    for (const f of hitters) if (S.game.bubbles.some((b) => G.touches(f, b, S.game.fw, S.game.fh))) hot.add(f.id);
   }
 
   renderer.frame({
@@ -262,27 +313,30 @@ function loop(now) {
     },
     overlay,
     dt,
+    theme: S.theme,
   });
 }
 
-function endLine(g) {
+function endLine(g, theme = 'classic') {
   if (!g) return '';
-  const bits = [`${g.pops} bubble${g.pops === 1 ? '' : 's'}`];
-  if (g.golds) bits.push(`${g.golds} gold`);
-  if (g.bombsHit) bits.push(`${g.bombsHit} bomb${g.bombsHit === 1 ? '' : 's'}`);
+  const th = T.themeOf(theme);
+  const name = (kind, n) => (n === 1 ? th.items[kind] : th.plural[kind]);
+  const bits = [`${g.pops} ${name('bubble', g.pops)}`];
+  if (g.golds) bits.push(`${g.golds} ${name('gold', g.golds)}`);
+  if (g.bombsHit) bits.push(`${g.bombsHit} ${name('bomb', g.bombsHit)}`);
   return bits.join(' · ');
 }
 
 function handleEvent(ev) {
   if (ev.type === 'pop') {
     renderer.burst(ev);
-    if (ev.kind === 'bomb') { sfx.bomb(); S.streak = 0; vibrate(80); }
-    else if (ev.kind === 'gold') { sfx.gold(); vibrate(25); }
+    if (ev.kind === 'bomb') { sfx.grab(S.theme, 'bomb'); S.streak = 0; vibrate(80); }
+    else if (ev.kind === 'gold') { sfx.grab(S.theme, 'gold'); vibrate(25); }
     else {
       const now = performance.now();
       S.streak = now - S.lastPopAt < 2500 ? S.streak + 1 : 0;
       S.lastPopAt = now;
-      sfx.pop(S.streak);
+      sfx.grab(S.theme, 'bubble', S.streak);
       vibrate(12);
     }
   } else if (ev.type === 'spawn' && ev.kind === 'gold') sfx.spawnGold();
@@ -298,7 +352,8 @@ const vibrate = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } ca
 
 /* ---------------- a round ---------------- */
 
-function beginCountdown({ seed, secs, bombs, startAt }) {
+function beginCountdown({ seed, secs, bombs, startAt, theme = 'classic' }) {
+  if (theme !== S.theme) setTheme(theme);
   S.roundSecs = secs;
   S.roundBombs = bombs;
   S.countdownEnd = startAt;
@@ -336,7 +391,7 @@ async function finishRound() {
   S.lastClip = blob ? {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     created: Date.now(), score, type: blob.type || type, blob,
-    secs: S.roundSecs, pops: g ? g.pops : 0, golds: g ? g.golds : 0, bombs: g ? g.bombsHit : 0,
+    secs: S.roundSecs, pops: g ? g.pops : 0, golds: g ? g.golds : 0, bombs: g ? g.bombsHit : 0, theme: S.theme,
     room: S.mode === 'room' ? S.room.code : null, round: S.mode === 'room' ? n : null,
   } : null;
 
@@ -350,7 +405,7 @@ async function finishRound() {
 function openReview(g) {
   const score = g ? g.score : 0;
   el.reviewTitle.textContent = `${score} point${score === 1 ? '' : 's'}!`;
-  el.reviewStats.textContent = endLine(g) || 'Nothing popped this time.';
+  el.reviewStats.textContent = endLine(g, S.theme) || 'Nothing popped this time.';
   el.reviewChoose.hidden = false;
   el.reviewKept.hidden = true;
   if (S.lastClip) {
@@ -380,6 +435,7 @@ function closeReview() {
   S.game = null;
   renderer.clearEffects();
   if (S.mode === 'room' && S.room) S.room.setStatus('lobby').catch(() => {});
+  if (S.theme !== settings.theme) setTheme(settings.theme);
   updateStartButton();
 }
 
@@ -424,6 +480,8 @@ async function enterPlay() {
   S.game = null;
   S.faces = [];
   S.roundSecs = settings.secs;
+  S.theme = settings.theme;
+  paintThemeBtn();
   setStatus('Starting the camera…');
   S.running = true;
   lastFrame = 0;
@@ -437,9 +495,9 @@ async function enterPlay() {
       : `Could not start the camera: ${(err && err.message) || err}`);
     return false;
   }
-  setStatus(settings.distance === 'far' ? 'Loading the body tracker…' : 'Loading the face finder…');
+  setStatus('Loading the face tracker…');
   try {
-    await loadDetector();
+    await loadDetector(S.theme);
   } catch (err) {
     setStatus(`Could not load the face finder. Check the connection and try again. (${(err && err.message) || err})`);
     return false;
@@ -455,14 +513,14 @@ el.startBtn.addEventListener('click', async () => {
   if (S.phase !== 'idle' || !S.detector) return;
   if (S.mode === 'solo') {
     S.myRoundN++;
-    beginCountdown({ seed: G.newSeed(), secs: settings.secs, bombs: settings.bombs === 'on', startAt: clock() + 3200 });
+    beginCountdown({ seed: G.newSeed(), secs: settings.secs, bombs: settings.bombs === 'on', startAt: clock() + 3200, theme: S.theme });
     return;
   }
   if (!S.room) return;
   if (!L.canStart(S.room.round, S.net.serverNow())) { toast('A round is already going.'); return; }
   el.startBtn.disabled = true;
   try {
-    await S.room.startRound({ seed: G.newSeed(), secs: settings.secs, bombs: settings.bombs === 'on', now: S.net.serverNow() });
+    await S.room.startRound({ seed: G.newSeed(), secs: settings.secs, bombs: settings.bombs === 'on', now: S.net.serverNow(), theme: S.theme });
   } catch (e) {
     toast('Could not start the round. Check the connection.');
     updateStartButton();
@@ -472,9 +530,12 @@ el.startBtn.addEventListener('click', async () => {
 function updateStartButton() {
   el.startBtn.style.visibility = S.phase === 'idle' ? '' : 'hidden';
   if (S.phase !== 'idle' || !S.detector) { el.startBtn.disabled = true; return; }
+  if (S.detectorKind !== detectorKind(S.theme)) { el.startBtn.disabled = true; setStatus(S.loading || 'Loading…'); return; }
   if (S.mode === 'solo') {
     el.startBtn.disabled = false;
-    setStatus(`${settings.secs} seconds. Pop as many as you can.`);
+    const th = T.themeOf(S.theme);
+    const far = th.mesh && settings.distance === 'far' ? ' Costumes work best close up.' : '';
+    setStatus(`${th.name}: ${th.blurb.toLowerCase()}. ${settings.secs} seconds.${far}`);
     return;
   }
   if (!S.room) return;
@@ -486,10 +547,20 @@ function updateStartButton() {
   if (running) setStatus('A round is going. You will be in the next one.');
   else if (!others.length) setStatus(`Waiting for friends. Room code ${S.room.code}: tap it to invite. Or start without them.`);
   else if (waiting) setStatus(`${waiting}. Starting now leaves them out of this round.`);
-  else setStatus(lastRoundLine() || `${others.length + 1} in the room. Anyone can start.`);
+  else setStatus(lastRoundLine() || `${others.length + 1} in the room. Anyone can start. Next round: ${T.themeOf(S.theme).name}.`);
 }
 
 el.leaveBtn.addEventListener('click', leavePlay);
+el.themeBtn.addEventListener('click', () => {
+  if (S.phase !== 'idle') { toast('Change themes between rounds.'); return; }
+  const ids = T.THEME_IDS;
+  settings.theme = ids[(ids.indexOf(S.theme) + 1) % ids.length];
+  saveSettings();
+  paintThemes();
+  setTheme(settings.theme);
+  toast(`${T.themeOf(settings.theme).emoji} ${T.themeOf(settings.theme).name}: ${T.themeOf(settings.theme).blurb.toLowerCase()}`, 2200);
+  updateStartButton();
+});
 el.flipBtn.addEventListener('click', flipCamera);
 
 async function leavePlay() {
@@ -616,9 +687,9 @@ function onRoomChange(what) {
       S.seenN = r.n;
       S.myRoundN = r.n;
       room.setStatus('playing', r.n).catch(() => {});
-      beginCountdown({ seed: r.seed, secs: r.secs, bombs: r.bombs, startAt: r.startAt });
+      beginCountdown({ seed: r.seed, secs: r.secs, bombs: r.bombs, startAt: r.startAt, theme: T.THEMES[r.theme] ? r.theme : 'classic' });
       const by = room.players[r.by];
-      if (r.by !== S.uid && by) toast(`${by.name} started round ${r.n}!`, 2200);
+      if (r.by !== S.uid && by) toast(`${by.name} started round ${r.n}: ${T.themeOf(r.theme).emoji} ${T.themeOf(r.theme).name}!`, 2600);
     } else if (r.n > S.seenN) {
       S.seenN = r.n;
       if (S.phase === 'review') toast(`Round ${r.n} started without you. Keep or toss your clip to be in the next one.`, 4000);
@@ -798,7 +869,7 @@ async function renderClips() {
     clipUrls.push(url);
     const b = document.createElement('button');
     b.className = 'clip';
-    b.innerHTML = `<video muted playsinline preload="metadata"></video><div class="meta">${c.score} point${c.score === 1 ? '' : 's'}<small>${when(c.created)}${c.room ? ' · with friends' : ''}</small></div>`;
+    b.innerHTML = `<video muted playsinline preload="metadata"></video><div class="meta">${T.themeOf(c.theme).emoji} ${c.score} point${c.score === 1 ? '' : 's'}<small>${when(c.created)}${c.room ? ' · with friends' : ''}</small></div>`;
     b.querySelector('video').src = url + '#t=0.5';
     b.addEventListener('click', () => openViewer(c, url));
     el.clipGrid.appendChild(b);

@@ -4,6 +4,7 @@
  */
 import * as G from '../../face-bubbles/js/game.js';
 import * as L from '../../face-bubbles/js/lobby.js';
+import * as T from '../../face-bubbles/js/themes.js';
 
 let failures = 0, passes = 0;
 const ok = (name, cond, extra) => {
@@ -285,6 +286,75 @@ console.log('\nrounds');
   ok('settled anyway after a while', L.resultsSettled(r1, { a: { score: 3 } }, playing, end + 9000));
 
   ok('invite links carry the code', L.inviteLink('https://joshcocciardi.com/projects/face-bubbles/?x=1#y', 'ABCDE') === 'https://joshcocciardi.com/projects/face-bubbles/?room=ABCDE');
+}
+
+
+console.log('\nthemes');
+{
+  // A face from the mesh, upright, in the middle of a landscape frame.
+  const { fw, fh } = G.frameUnits(1280, 720);
+  const face = (over = {}) => ({
+    id: 1, x: 0.5, y: 0.5, r: 0.3, w: 0.36, roll: 0,
+    top: { x: 0.5, y: 0.25 }, nose: { x: 0.5, y: 0.5 }, mouth: { x: 0.5, y: 0.62 },
+    earL: { x: 0.4, y: 0.5 }, earR: { x: 0.6, y: 0.5 }, cheekL: { x: 0.44, y: 0.55 }, cheekR: { x: 0.56, y: 0.55 },
+    mouthOpen: 0.05, mouthW: 0.1, ...over,
+  });
+
+  ok('every theme has names for all three targets', T.THEME_IDS.every((id) => ['bubble', 'gold', 'bomb'].every((k) => T.THEMES[id].items[k] && T.THEMES[id].plural[k])));
+  ok('an unknown theme falls back to bubbles', T.themeOf('dragon').id === 'classic');
+  ok('costume themes need the face mesh', T.THEME_IDS.every((id) => T.THEMES[id].mesh === (id !== 'classic')));
+
+  // Classic: the face itself.
+  ok('bubbles: the whole face pops', T.hitters('classic', [face()], fw, fh).length === 1 && T.hitters('classic', [face()], fw, fh)[0].reach === undefined);
+
+  // Elf: only an open mouth eats.
+  ok('elf: a closed mouth eats nothing', T.hitters('elf', [face()], fw, fh).length === 0);
+  const open = T.hitters('elf', [face({ mouthOpen: 0.5 })], fw, fh);
+  ok('elf: an open mouth eats', open.length === 1 && open[0].x === 0.5 && open[0].y === 0.62);
+  ok('elf: just past the line counts', T.hitters('elf', [face({ mouthOpen: T.MOUTH_OPEN })], fw, fh).length === 1);
+  ok('elf: a ring without mesh points cannot eat', T.hitters('elf', [{ id: 2, x: 0.5, y: 0.5, r: 0.2 }], fw, fh).length === 0);
+
+  // Rhino and unicorn: the horn tip.
+  const rh = T.horn('rhino', face(), fw, fh);
+  ok('rhino: the horn starts at the nose', rh.base.x === 0.5 && rh.base.y === 0.5);
+  ok('rhino: the horn points up from an upright head', rh.tip.y < rh.base.y && Math.abs(rh.tip.x - rh.base.x) < 1e-9);
+  const turned = T.horn('rhino', face({ nose: { x: 0.57, y: 0.5 } }), fw, fh);
+  ok('rhino: turning the head swings the horn the same way', turned.tip.x > turned.base.x);
+  const uni = T.horn('unicorn', face(), fw, fh);
+  ok('unicorn: the horn starts at the top of the head and goes higher', uni.base.y < 0.25 && uni.tip.y < uni.base.y);
+  ok('unicorn: the tip is well above the head, so you reach for stars', G.dist(uni.tip, face().top, fw, fh) > face().w * 0.7);
+  const tilted = T.horn('unicorn', face({ roll: 0.4 }), fw, fh);
+  ok('tilting your head tips the horn', tilted.tip.x > uni.tip.x);
+
+  const hs = T.hitters('unicorn', [face()], fw, fh);
+  ok('the horn tip is what pops', hs.length === 1 && Math.abs(hs[0].x - uni.tip.x) < 1e-12 && hs[0].reach === T.HORN_REACH);
+
+  // In a round, the horn tip pops and the face itself does not.
+  const g = G.newGame({ seed: 21, w: 1280, h: 720 });
+  const b = g.bubbles[0];
+  G.step(g, 0.01, [{ id: 1, x: b.x, y: b.y, r: T.HORN_REACH, reach: T.HORN_REACH }]);
+  ok('a horn tip on a bubble pops it', g.score === 1);
+  const b2 = g.bubbles.find((x) => x.kind === 'bubble');
+  const nearby = { x: b2.x + (b2.r + 0.06) / g.fw, y: b2.y, r: T.HORN_REACH, reach: T.HORN_REACH };
+  G.step(g, 0.01, [nearby]);
+  ok('a horn tip just off the edge misses (a face there would not)', g.score === 1 && G.touches({ ...nearby, reach: undefined, r: 0.3 }, b2, g.fw, g.fh));
+
+  // Mirroring for the selfie view.
+  const m = T.mirrorFace(face({ roll: 0.2, earL: { x: 0.3, y: 0.5 }, earR: { x: 0.6, y: 0.5 }, nose: { x: 0.42, y: 0.5 } }));
+  ok('mirroring flips every point', Math.abs(m.nose.x - 0.58) < 1e-12 && Math.abs(m.top.x - 0.5) < 1e-12);
+  ok('mirroring flips the tilt', m.roll === -0.2);
+  ok('the left ear stays the one on the left of the picture', m.earL.x < m.earR.x && Math.abs(m.earL.x - 0.4) < 1e-12);
+  ok('mirroring a plain face ring works too', T.mirrorFace({ x: 0.2, y: 0.3, r: 0.1 }).x === 0.8);
+
+  // Smoothing carries costume points along.
+  let sm = G.smoothFaces([], [face()]);
+  sm = G.smoothFaces(sm, [face({ nose: { x: 0.6, y: 0.5 }, x: 0.52, mouthOpen: 0.5 })], { fw, fh });
+  ok('the nose glides with the face', sm[0].nose.x > 0.5 && sm[0].nose.x < 0.6);
+  ok('mouth open-ness glides too', sm[0].mouthOpen > 0.05 && sm[0].mouthOpen < 0.5);
+
+  ok('a round remembers its theme', L.nextRound(null, { seed: 1, secs: 30, bombs: true, by: 'a', now: 0, theme: 'elf' }).theme === 'elf');
+  ok('a round with no theme is bubbles', L.nextRound(null, { seed: 1, secs: 30, bombs: true, by: 'a', now: 0 }).theme === 'classic');
+  ok('the rules list every theme', T.THEME_IDS.every((id) => /^(classic|elf|rhino|unicorn)$/.test(id)));
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

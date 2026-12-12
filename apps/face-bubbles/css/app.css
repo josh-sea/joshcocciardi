@@ -66,6 +66,19 @@ body.playing .sky { display: none; }
 
 .stack { display: grid; gap: 12px; }
 
+.themes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: -8px 0 18px; }
+.theme {
+  appearance: none; border: 0; cursor: pointer; text-align: left; color: var(--ink);
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center;
+  padding: 10px 12px; border-radius: 16px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--panel-line);
+  transition: transform 0.08s ease, box-shadow 0.15s;
+}
+.theme:active { transform: scale(0.97); }
+.theme .emoji { grid-row: span 2; font-size: 30px; line-height: 1; }
+.theme b { font: 600 17px Fredoka, system-ui, sans-serif; }
+.theme small { color: var(--muted); font-size: 12.5px; line-height: 1.25; }
+.theme[aria-pressed="true"] { background: rgba(255, 210, 63, 0.14); box-shadow: inset 0 0 0 2px var(--sun); }
+
 .btn {
   appearance: none; border: 0; cursor: pointer;
   font-size: 18px; font-weight: 600;
