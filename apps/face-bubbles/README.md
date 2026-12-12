@@ -21,6 +21,26 @@ keep it or toss it.
   your head from your nose and ears, for playing from the couch with the
   screen on a TV (AirPlay mirroring, or a laptop on HDMI).
 
+## Themes
+
+Pick one on the home screen, or tap the theme button in the play bar
+between rounds. Everything else (scoring, gold, bombs, rooms) works the same.
+
+| Theme | You wear | You hit with | Targets (1 / 3 / -2) |
+|---|---|---|---|
+| 🫧 Classic | a face ring | your whole face | bubble / gold bubble / bomb |
+| 🧝 Elf Snack | elf hat, pointy ears, rosy cheeks (it snows) | your **open mouth** | cookie / candy cane / coal |
+| 🦏 Rhino | grey ears and a big horn | the **horn tip** | balloon / gold balloon / cactus |
+| 🦄 Unicorn | rainbow mane, ears, golden horn | the **horn tip** | star / rainbow star / storm cloud |
+
+The costume themes use MediaPipe's face landmarker (478 points) so the hat,
+ears and horn follow your head as it tilts and turns, and the rhino horn
+swings sideways when you turn. Elf Snack only counts a hit while your mouth
+is open: the lip gap has to be at least 0.22 of the mouth's width
+(`MOUTH_OPEN` in `js/themes.js`), and the mouth glows when it can eat. In a
+room, whoever starts the round picks the theme for everyone. Costumes work
+best close up.
+
 ## Clips
 
 Each round is recorded straight off the play canvas (camera, bubbles,
@@ -68,7 +88,9 @@ phone; the server only introduces the phones and keeps names and scores.
 |---|---|
 | `js/game.js` | The round: bubbles, timing, hits, scoring, shared seeds, face smoothing, rankings. Pure. |
 | `js/lobby.js` | Room codes, names, who calls whom, round phases, who is still choosing. Pure. |
-| `js/vision.js` | MediaPipe face detector and pose landmarker, returning face rings. |
+| `js/themes.js` | The themes, what hits in each (face, open mouth or horn tip), horn geometry, mirroring. Pure. |
+| `js/costumes.js` | Costumes and themed targets drawn on the canvas. |
+| `js/vision.js` | MediaPipe face detector, pose landmarker and face landmarker, returning faces. |
 | `js/draw.js` | Everything drawn on the canvas, plus the sparkles. |
 | `js/sfx.js` | Synthesized sounds, and the mix of sounds and mic for recording. |
 | `js/clips.js` | MediaRecorder, the kept-clips store, saving to the device. |

@@ -87,12 +87,13 @@ export function canStart(round, now) {
 }
 
 /* The next round, as the database rules expect it: n goes up by exactly one. */
-export function nextRound(prev, { seed, secs, bombs, by, now }) {
+export function nextRound(prev, { seed, secs, bombs, by, now, theme = 'classic' }) {
   return {
     n: (prev && prev.n ? prev.n : 0) + 1,
     seed,
     secs,
     bombs: !!bombs,
+    theme,
     by,
     startAt: Math.round(now + COUNTDOWN_MS),
   };

@@ -148,9 +148,11 @@ function spawnTimed(g, kind) {
 }
 
 /* Does this face ring touch this bubble? The centre of your face has to get
- * close: inside the bubble plus a third of your face's radius. */
+ * close: inside the bubble plus a third of your face's radius. A hitter
+ * with its own reach (an open mouth, a horn tip) uses that instead. */
 export function touches(face, b, fw, fh) {
-  return dist(face, b, fw, fh) < b.r + face.r * TUNING.hitReach;
+  const reach = face.reach != null ? face.reach : face.r * TUNING.hitReach;
+  return dist(face, b, fw, fh) < b.r + reach;
 }
 
 const armed = (g, b) => b.kind !== 'bomb' || g.t - b.born >= TUNING.bombArm;
@@ -226,22 +228,29 @@ export function smoothFaces(prev, next, { alpha = 0.55, hold = 4, fw = 1, fh = 1
     });
     if (best >= 0 && bestD < Math.max(0.25, prev[best].r * 1.5)) {
       used.add(best);
-      const p = prev[best];
-      out.push({
-        id: p.id,
-        x: p.x + (f.x - p.x) * alpha,
-        y: p.y + (f.y - p.y) * alpha,
-        r: p.r + (f.r - p.r) * alpha,
-        missing: 0,
-      });
+      out.push({ ...glide(prev[best], f, alpha), id: prev[best].id, missing: 0 });
     } else {
-      out.push({ id: nextFaceId(), x: f.x, y: f.y, r: f.r, missing: 0 });
+      out.push({ ...f, id: nextFaceId(), missing: 0 });
     }
   }
   prev.forEach((p, i) => {
     if (used.has(i)) return;
     if ((p.missing || 0) + 1 <= hold) out.push({ ...p, missing: (p.missing || 0) + 1 });
   });
+  return out;
+}
+
+/* Ease every number and every { x, y } point of a face toward the new
+ * reading. Costume faces carry many points (nose, mouth, ears); they all
+ * glide together so a hat never lags behind the ears. */
+function glide(p, f, a) {
+  const out = {};
+  for (const [k, v] of Object.entries(f)) {
+    const o = p[k];
+    if (typeof v === 'number' && typeof o === 'number') out[k] = o + (v - o) * a;
+    else if (v && typeof v === 'object' && o && typeof o === 'object' && 'x' in v && 'x' in o) out[k] = { x: o.x + (v.x - o.x) * a, y: o.y + (v.y - o.y) * a };
+    else out[k] = v;
+  }
   return out;
 }
 

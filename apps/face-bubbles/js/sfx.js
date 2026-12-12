@@ -116,3 +116,61 @@ export function horn() {
   tone({ type: 'sawtooth', from: 494, dur: 0.5, vol: 0.14 });
   tone({ type: 'sawtooth', from: 587, dur: 0.6, vol: 0.12 });
 }
+
+/* ---------------- themed sounds ---------------- */
+
+/* Cookie: a few crunchy bites. */
+export function crunch(streak = 0) {
+  for (let i = 0; i < 3; i++) noise({ dur: 0.045, vol: 0.4, freq: 1800 + Math.random() * 1600, q: 1.2, at: i * 0.06 });
+  const semi = SCALE[Math.min(streak, SCALE.length - 1)];
+  tone({ type: 'triangle', from: 440 * Math.pow(2, semi / 12), dur: 0.1, vol: 0.15, at: 0.05 });
+}
+
+/* Balloon: a sharp bang. */
+export function bang(streak = 0) {
+  noise({ dur: 0.12, vol: 0.6, freq: 900, q: 0.5 });
+  noise({ dur: 0.05, vol: 0.4, freq: 4000, q: 0.7 });
+  const semi = SCALE[Math.min(streak, SCALE.length - 1)];
+  tone({ type: 'sine', from: 300 * Math.pow(2, semi / 12), to: 120, dur: 0.12, vol: 0.25 });
+}
+
+/* Star: a little chime that climbs with a streak. */
+export function chime(streak = 0) {
+  const semi = SCALE[Math.min(streak, SCALE.length - 1)];
+  const f = 784 * Math.pow(2, semi / 12);
+  tone({ type: 'sine', from: f, dur: 0.35, vol: 0.25 });
+  tone({ type: 'sine', from: f * 2, dur: 0.25, vol: 0.1, at: 0.03 });
+}
+
+/* Coal: blech. */
+export function blech() {
+  tone({ type: 'sawtooth', from: 220, to: 110, dur: 0.35, vol: 0.3 });
+  tone({ type: 'square', from: 160, to: 90, dur: 0.35, vol: 0.12, at: 0.05 });
+}
+
+/* Cactus: ouch, a wobbly boing. */
+export function boing() {
+  tone({ type: 'triangle', from: 600, to: 150, dur: 0.4, vol: 0.35 });
+  tone({ type: 'sine', from: 900, to: 200, dur: 0.3, vol: 0.15, at: 0.05 });
+}
+
+/* Storm cloud: a rumble. */
+export function thunder() {
+  noise({ dur: 0.6, vol: 0.55, freq: 120, q: 0.4 });
+  noise({ dur: 0.15, vol: 0.35, freq: 2500, q: 0.6 });
+}
+
+/* The right sound for grabbing something in a theme. */
+export function grab(theme, kind, streak) {
+  if (kind === 'bomb') {
+    if (theme === 'elf') return blech();
+    if (theme === 'rhino') return boing();
+    if (theme === 'unicorn') return thunder();
+    return bomb();
+  }
+  if (kind === 'gold') return gold();
+  if (theme === 'elf') return crunch(streak);
+  if (theme === 'rhino') return bang(streak);
+  if (theme === 'unicorn') return chime(streak);
+  return pop(streak);
+}

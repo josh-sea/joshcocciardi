@@ -87,6 +87,8 @@ await check('rounds cannot be skipped', assertFails(set(ref(db(JOSH), room('roun
 await check('or replayed', assertFails(set(ref(db(JOSH), room('round')), { ...r1, n: 1, by: JOSH })));
 await check('round lengths are 30 or 60', assertFails(set(ref(db(JOSH), room('round')), { ...r1, n: 2, by: JOSH, secs: 600 })));
 await check('the next round is fine', assertSucceeds(set(ref(db(JOSH), room('round')), { ...r1, n: 2, by: JOSH })));
+await check('a round can carry a theme', assertSucceeds(set(ref(db(ASH), room('round')), { ...r1, n: 3, by: ASH, theme: 'elf' })));
+await check('only themes the game knows', assertFails(set(ref(db(JOSH), room('round')), { ...r1, n: 4, by: JOSH, theme: 'dragon' })));
 
 console.log('\nscores');
 await seed();

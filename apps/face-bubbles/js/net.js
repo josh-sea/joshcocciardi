@@ -136,10 +136,10 @@ export function openRoom(code, uid, sid, outgoing) {
     },
 
     /* Start the next round for everyone, unless someone beat us to it. */
-    async startRound({ seed, secs, bombs, now }) {
+    async startRound({ seed, secs, bombs, now, theme }) {
       let made = null;
       const res = await runTransaction(r('round'), (cur) => {
-        made = nextRound(cur, { seed, secs, bombs, by: uid, now });
+        made = nextRound(cur, { seed, secs, bombs, by: uid, now, theme });
         return made;
       });
       return res.committed ? res.snapshot.val() : null;

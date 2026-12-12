@@ -6,7 +6,9 @@
  * exactly your view with the bubbles you are chasing.
  */
 
-import { TUNING } from './game.js';
+import { TUNING, frameUnits } from './game.js';
+import { drawCostume, drawItem, burstColor } from './costumes.js';
+import { themeOf } from './themes.js';
 
 const TAU = Math.PI * 2;
 
@@ -18,6 +20,8 @@ export function createRenderer(canvas) {
   let rings = [];
   let shake = 0;
   let flash = null;
+  let theme = 'classic';
+  let snow = [];
 
   const P = (x, y) => [x * W, y * H];
 
@@ -47,9 +51,13 @@ export function createRenderer(canvas) {
         kind: ev.kind,
         hue: Math.random() * 360,
       });
+      const last = particles[particles.length - 1];
+      last.color = burstColor(theme, ev.kind, Math.floor(last.hue));
     }
     rings.push({ x: cx, y: cy, r: R, age: 0, life: 0.35, kind: ev.kind });
-    const text = ev.points > 0 ? `+${ev.points}` : `${ev.points}`;
+    let text = ev.points > 0 ? `+${ev.points}` : `${ev.points}`;
+    if (ev.kind === 'bubble' && theme === 'elf') text = `Nom! ${text}`;
+    if (ev.kind === 'bubble' && theme === 'rhino') text = `Pop! ${text}`;
     floaters.push({ x: cx, y: cy - R * 0.2, text, age: 0, life: 0.9, kind: ev.kind });
     if (ev.kind === 'bomb') { shake = 0.35; flash = { color: 'rgba(255,40,60,', age: 0, life: 0.3 }; }
     if (ev.kind === 'gold') flash = { color: 'rgba(255,215,90,', age: 0, life: 0.25 };
@@ -276,6 +284,14 @@ export function createRenderer(canvas) {
       const k = 1 - p.age / p.life;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size * (0.5 + 0.5 * k), 0, TAU);
+      if (p.color) {
+        ctx.save();
+        ctx.globalAlpha = k;
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        ctx.restore();
+        continue;
+      }
       ctx.fillStyle =
         p.kind === 'gold' ? `rgba(255,${200 + Math.floor(55 * k)},80,${k})`
         : p.kind === 'bomb' ? `rgba(${120 + Math.floor(100 * k)},30,40,${k})`
@@ -302,10 +318,16 @@ export function createRenderer(canvas) {
     const tw = ctx.measureText(scoreText).width;
     const bw = tw + h * 1.25;
     pill(pad, pad, bw, h, 'rgba(10,14,40,0.62)');
-    ctx.beginPath();
-    ctx.arc(pad + h * 0.5, pad + h * 0.5, h * 0.3, 0, TAU);
-    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, h * 0.06); ctx.stroke();
+    if (theme === 'classic') {
+      ctx.beginPath();
+      ctx.arc(pad + h * 0.5, pad + h * 0.5, h * 0.3, 0, TAU);
+      ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, h * 0.06); ctx.stroke();
+    } else {
+      ctx.font = `${h * 0.55}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(themeOf(theme).emoji, pad + h * 0.5, pad + h * 0.54);
+    }
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(scoreText, pad + h * 0.95, pad + h * 0.53);
@@ -396,7 +418,33 @@ export function createRenderer(canvas) {
    * @param {object|null} f.overlay
    * @param {number} f.dt
    */
-  function frame({ video, mirror, game, faces = [], hot = new Set(), hud: h, overlay: o, dt = 1 / 60 }) {
+  /* Gentle snowfall for the holiday theme. */
+  function drawSnow(dt) {
+    while (snow.length < 40) snow.push({ x: Math.random() * W, y: Math.random() * H, r: S * (0.003 + Math.random() * 0.006), v: S * (0.04 + Math.random() * 0.06), ph: Math.random() * TAU });
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (const f of snow) {
+      f.y += f.v * dt;
+      f.ph += dt;
+      if (f.y > H + 10) { f.y = -10; f.x = Math.random() * W; }
+      ctx.beginPath();
+      ctx.arc(f.x + Math.sin(f.ph) * S * 0.01, f.y, f.r, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  function themedItem(b, t) {
+    const [cx, cy] = P(b.x, b.y);
+    const age = t - b.born;
+    const left = Number.isFinite(b.life) ? Math.max(0, 1 - age / b.life) : 1;
+    const arm = b.kind === 'bomb' ? Math.min(1, age / TUNING.bombArm) : 1;
+    const grow = b.kind === 'bomb' ? 0.3 + 0.7 * easeOut(arm) : 0.4 + 0.6 * easeOut(Math.min(1, age / 0.25));
+    const wob = 1 + 0.03 * Math.sin(t * 4 + b.id);
+    const R = b.r * S * grow * wob;
+    return drawItem(ctx, theme, b.kind, { cx, cy, R, age, left, arm, b, t, S, label });
+  }
+
+  function frame({ video, mirror, game, faces = [], hot = new Set(), hud: h, overlay: o, dt = 1 / 60, theme: th = 'classic' }) {
+    if (th !== theme) { theme = th; snow = []; }
     stepEffects(dt);
     ctx.save();
     if (shake > 0) {
@@ -407,12 +455,19 @@ export function createRenderer(canvas) {
     if (game) {
       const t = game.t;
       for (const b of game.bubbles) {
+        if (theme !== 'classic' && themedItem(b, t)) continue;
         if (b.kind === 'bubble') bubble(b, t);
         else if (b.kind === 'gold') gold(b, t);
         else bomb(b, t);
       }
     }
-    for (const face of faces) faceRing(face, performance.now() / 1000, hot.has(face.id));
+    const now = performance.now() / 1000;
+    const { fw, fh } = frameUnits(W, H);
+    for (const face of faces) {
+      if (theme !== 'classic' && face.w) drawCostume(ctx, theme, face, { W, H, S, t: now, fw, fh });
+      else faceRing(face, now, hot.has(face.id));
+    }
+    if (theme === 'elf') drawSnow(dt);
     drawEffects();
     ctx.restore();
     if (flash) {
