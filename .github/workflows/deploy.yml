@@ -286,9 +286,14 @@ jobs:
       - name: Test Smash Run
         run: node apps/portfolio/test/smash-run.test.mjs
 
+      # Battle Map: painting, filling, shapes, saving and undo.
+      # Plain modules, no install needed.
+      - name: Test Battle Map
+        run: node apps/portfolio/test/battle-map.test.mjs
+
       - name: Copy static apps into portfolio
         run: |
-          for app in playball canitwo recipebox psx solra disney-trivia tophat-spears party-room swarmbreak casino daybook whistle crowd-cannon lorekeeper face-bubbles smash-run; do
+          for app in playball canitwo recipebox psx solra disney-trivia tophat-spears party-room swarmbreak casino daybook whistle crowd-cannon lorekeeper face-bubbles smash-run battle-map; do
             mkdir -p "apps/portfolio/public/projects/$app"
             rm -rf "apps/portfolio/public/projects/$app"
             cp -r "apps/$app" "apps/portfolio/public/projects/$app"

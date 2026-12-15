@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Battle Map</title>
+<meta name="description" content="Paint a tabletop battle map square by square on your phone: grass, forest, water, mountains and more, then drop in houses, towers and castle walls with labels, and export a grid image for your game.">
+<meta name="theme-color" content="#17181c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Battle Map">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <button id="menuBtn" class="icon-btn" aria-label="Menu" title="Menu">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <button id="titleBtn" class="title" title="Map settings">
+      <span id="mapName">Untitled map</span>
+      <small id="mapSize">24 × 18</small>
+    </button>
+    <button id="undoBtn" class="icon-btn" aria-label="Undo" title="Undo (Ctrl+Z)">
+      <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+    </button>
+    <button id="redoBtn" class="icon-btn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
+      <svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>
+    </button>
+    <button id="gridBtn" class="icon-btn on" aria-label="Show grid" aria-pressed="true" title="Grid (G)">
+      <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></svg>
+    </button>
+    <button id="exportBtn" class="pill" title="Export an image">Export</button>
+  </header>
+
+  <main id="stage">
+    <canvas id="view" aria-label="Battle map"></canvas>
+    <div class="zoom">
+      <button id="zoomIn" aria-label="Zoom in">+</button>
+      <button id="zoomOut" aria-label="Zoom out">−</button>
+      <button id="zoomFit" aria-label="Fit map" title="Fit map (0)">
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+    </div>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <footer class="dock">
+    <div id="context" class="context"></div>
+    <nav id="tools" class="tools" aria-label="Tools"></nav>
+  </footer>
+</div>
+
+<dialog id="menu" class="sheet">
+  <form method="dialog" class="sheet-body" id="menuForm">
+    <div class="sheet-head">
+      <h2>Map</h2>
+      <button class="icon-btn" value="close" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+
+    <label class="field">
+      <span>Name</span>
+      <input id="nameInput" maxlength="60" autocomplete="off">
+    </label>
+
+    <section class="group">
+      <h3>New map</h3>
+      <div class="row">
+        <label class="field small"><span>Width</span><input id="newW" type="number" inputmode="numeric" min="4" max="100" value="24"></label>
+        <span class="times">×</span>
+        <label class="field small"><span>Height</span><input id="newH" type="number" inputmode="numeric" min="4" max="100" value="18"></label>
+        <label class="field grow"><span>Ground</span><select id="newT"></select></label>
+      </div>
+      <div class="presets" id="presets">
+        <button type="button" data-w="12" data-h="12">Room 12×12</button>
+        <button type="button" data-w="24" data-h="18">Field 24×18</button>
+        <button type="button" data-w="30" data-h="30">Big 30×30</button>
+        <button type="button" data-w="40" data-h="24">Wide 40×24</button>
+      </div>
+      <button type="button" id="newBtn" class="pill wide">Start a new map</button>
+      <p class="note">Each square is 5 feet. Up to 100 × 100 squares.</p>
+    </section>
+
+    <section class="group">
+      <h3>File</h3>
+      <div class="row wrap">
+        <button type="button" id="saveFileBtn" class="pill ghost">Save map file</button>
+        <button type="button" id="openFileBtn" class="pill ghost">Open map file</button>
+        <button type="button" id="clearShapesBtn" class="pill ghost danger">Remove all shapes</button>
+      </div>
+      <p class="note">Your map saves itself on this device as you go. A map file lets you keep a copy or move it to another device.</p>
+    </section>
+
+    <section class="group tips">
+      <h3>Tips</h3>
+      <ul>
+        <li>One finger paints. Two fingers move and zoom. The hand tool moves with one finger.</li>
+        <li>Pick <b>Select</b> to rename, restyle, move, resize or delete a shape.</li>
+        <li>Walls snap to grid corners. Turn on <b>Towers</b> to cap each end, and chain walls from tower to tower.</li>
+        <li>On a computer: scroll to zoom, hold space or right-drag to move, Ctrl+Z to undo.</li>
+      </ul>
+    </section>
+  </form>
+</dialog>
+
+<dialog id="exportDlg" class="sheet">
+  <form method="dialog" class="sheet-body">
+    <div class="sheet-head">
+      <h2>Export image</h2>
+      <button class="icon-btn" value="close" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <p class="note">Pixels per square. Roll20 likes 70, Foundry and Owlbear Rodeo like 100 or more.</p>
+    <div class="chips" id="pxChips"></div>
+    <label class="check"><input type="checkbox" id="exportGrid" checked> Draw the grid</label>
+    <p class="note" id="exportInfo"></p>
+    <button type="button" id="doExport" class="pill wide">Save image</button>
+  </form>
+</dialog>
+
+<input type="file" id="fileInput" accept=".json,application/json" hidden>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
