@@ -1,48 +1,54 @@
-# Deploys the site to Firebase whenever a PR merges to master
-# (or on manual trigger from the Actions tab).
+# Deploys the site to Firebase whenever a PR merges to master, and checks
+# every pull request the same way without deploying.
 #
-# One-time setup — add the deploy credential as a repo secret:
-#   1. Firebase console → ⚙️ Project settings → Service accounts
+# One-time setup: add the deploy credential as a repo secret:
+#   1. Firebase console → Project settings → Service accounts
 #      → "Generate new private key" (downloads a JSON file)
 #   2. GitHub repo → Settings → Secrets and variables → Actions
 #      → New repository secret, name: FIREBASE_SERVICE_ACCOUNT,
 #      value: the entire contents of that JSON file
 #
-# What it deploys (mirrors ./deploy.sh):
-#   - copies the static apps (playball, canitwo, recipebox, psx, solra, disney-trivia,
-#     tophat-spears, party-room, swarmbreak, casino) into portfolio/public
-#   - builds the mail app and copies it to portfolio/public/projects/electronic-mail
-#   - builds the portfolio (the built copy of moments is committed under
-#     apps/portfolio/public/projects/)
-#   - firebase deploy --only hosting,firestore:rules,database,storage,functions
+# How a release is cut into lanes
+# -------------------------------
+# The "changes" job looks at which files the push (or PR) touched and turns
+# on only the lanes that own them. Each lane builds and deploys on its own
+# runner, in parallel, so a new static page does not wait on Roy, Weather,
+# Verdict or a Cloud Functions upload.
+#
+#   lane       owns                                deploys
+#   ---------  ----------------------------------  ------------------------------
+#   portfolio  apps/** not owned below, and any    hosting: portfolio, gramandpops,
+#              file no other lane claims           igatekeeper, the subdomain sites
+#   functions  functions/**                        functions:default
+#   rules      firestore.rules, database.rules.json, storage.rules
+#   ezpayze    apps/ezpayze/**                     hosting + functions:ezpayze
+#   roy        apps/roy/**                         hosting + functions:roy
+#   weather    apps/weather/**                     weather, notlightsky + functions
+#   verdict    apps/verdict/**                     hosting + functions:verdict
+#
+# Markdown files and deploy.sh change nothing that ships, so they start no lane.
+# firebase.json, .firebaserc or this workflow changing starts every lane, and
+# so does "Run workflow" on the Actions tab (the manual full release).
+#
+# The fast regression suites (the "test" job) run on every push and every PR,
+# whatever changed, and every lane waits for them: they take about a minute
+# and they are what catches one app breaking another through shared code.
+#
+# Each lane has its own concurrency group, so two releases can be in flight at
+# once without two runners deploying the same thing. If a lane fails, the
+# others still ship; re-run that job, or use "Run workflow" for a full release.
 #
 # Hosting is multi-site (targets in firebase.json / .firebaserc):
 #   - portfolio   → joshcocciardi.com (apps/portfolio/build, includes
 #                   the /projects/* mirrors of the static apps)
 #   - gramandpops → gramandpops.com (apps/recipebox served at the root)
 #   - igatekeeper → igatekeeper.web.app
-#   - ezpayze     → ezpayze.web.app (apps/ezpayze/web/dist), deployed in its
-#                   own step with its own functions codebase, so a problem
-#                   there can never block the other sites
-#   - roy        → josh-cocciardi-roy.web.app (apps/roy/dist, the Expo web
-#                   export), deployed in its own step with its own functions
-#                   codebase, same as EzPayze. Its Realtime Database rules
-#                   (/roy in database.rules.json) go out with the shared rules.
-#   - weather    → josh-cocciardi-weather.web.app (apps/weather/dist, the Expo
-#                   web export), deployed in its own step with its own
-#                   functions codebase (weather-api holds the API keys).
-#   - notlightsky → josh-cocciardi-notlightsky.web.app (apps/weather/dist-notlightsky,
-#                   the same app built as notlight sky), deployed with Weather
-#                   and sharing its weather-api function.
-#   - verdict    → josh-cocciardi-verdict.web.app (apps/verdict/dist, the Expo
-#                   web export), deployed in its own step with its own
-#                   functions codebase (TMDB proxy and friend fan-out).
+#   - ezpayze, roy, weather, notlightsky, verdict → josh-cocciardi-<name>.web.app
+#     (ezpayze.web.app for EzPayze), each with its own functions codebase
 #   - partyroom, canitwo, parkday, camboku, camboy, swingcoach, tophat,
-#     swarmbreak, casino,
-#     mise, channelsurfer, sundaydesk, readingbuddy, mealplanner
-#                → josh-cocciardi-<name>.web.app, and <name>.joshcocciardi.com
-#                   once the custom domain is connected. Deployed together in
-#                   the last step. See apps/portfolio/SUBDOMAINS.md.
+#     swarmbreak, casino, mise, channelsurfer, sundaydesk, readingbuddy,
+#     mealplanner → josh-cocciardi-<name>.web.app, and <name>.joshcocciardi.com
+#     once the custom domain is connected. See apps/portfolio/SUBDOMAINS.md.
 #
 # Indexes are deliberately NOT deployed from CI: the project has indexes
 # that aren't captured in firestore.indexes.json, and a non-interactive
@@ -55,14 +61,36 @@ name: Deploy to Firebase
 on:
   push:
     branches: [master]
+  pull_request:
   workflow_dispatch:
 
-concurrency:
-  group: firebase-deploy
-  cancel-in-progress: false
-
 jobs:
-  deploy:
+  changes:
+    name: Pick lanes
+    runs-on: ubuntu-latest
+    outputs:
+      portfolio: ${{ steps.pick.outputs.portfolio }}
+      functions: ${{ steps.pick.outputs.functions }}
+      rules: ${{ steps.pick.outputs.rules }}
+      ezpayze: ${{ steps.pick.outputs.ezpayze }}
+      roy: ${{ steps.pick.outputs.roy }}
+      weather: ${{ steps.pick.outputs.weather }}
+      verdict: ${{ steps.pick.outputs.verdict }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/pick-lanes.sh
+
+  # Every fast suite, every time. Plain node, no installs.
+  test:
+    name: Regression suites
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,230 +98,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Fast regression suites
+        run: bash scripts/fast-tests.sh
+
+  # joshcocciardi.com, gramandpops.com, igatekeeper and the subdomain sites.
+  # The mail app is rebuilt only when apps/email changes; otherwise its last
+  # build comes from the cache.
+  #
+  # When a release also changes Cloud Functions, the site waits for them, so a
+  # new /api rewrite never goes live before the function it points at.
+  portfolio:
+    name: Portfolio and subdomains
+    needs: [changes, test, functions]
+    if: >-
+      !cancelled() && needs.changes.outputs.portfolio == 'true'
+      && needs.test.result == 'success' && needs.functions.result != 'failure'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-portfolio-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
           cache: npm
           cache-dependency-path: apps/portfolio/package-lock.json
-
-      # Solra ships its own dependency-free round-trip suite: it renders every
-      # word in the lexicon and decodes the samples back. No install needed.
-      - name: Test Solra
-        working-directory: apps/solra
-        run: node test/roundtrip.mjs
-
-      # The peephole must never open past its ceiling, and a pin must be
-      # judged the same way on a square map and a panoramic one. Pure maths,
-      # no emulator. The security rules have their own suite that needs the
-      # Firestore emulator — see functions/test/README.md.
-      - name: Test Where Am I
-        run: node apps/portfolio/test/whereami.test.mjs
-
-      # The planner routes a family round a park on a day that cannot be
-      # repeated: a suggestion that makes you late for a Lightning Lane, or
-      # a wait read off the wrong hour of the forecast, costs real time.
-      # Pure maths on fixtures, no network.
-      - name: Test Park Planner
-        run: node apps/portfolio/test/park.test.mjs
-
-      # The per-ride day curve, and the claim that a ride is posting well
-      # under what it usually does. Getting that wrong sends a family across
-      # a park for nothing.
-      - name: Test the wait curves
-        run: node apps/portfolio/test/curve.test.mjs
-
-      # What else is on in a given hour. The claims are specific enough to
-      # be wrong: a parade at two, a park shutting at six for a party.
-      - name: Test what's on
-        run: node apps/portfolio/test/whatson.test.mjs
-
-      # The wait-time archive. Written once per park-day and then kept for
-      # years, so a shaping mistake is not a bug you notice: it is a year of
-      # data that means something other than you think. The date arithmetic
-      # is re-run in four timezones, because CI is UTC and the mistake this
-      # guards against is invisible there.
-      - name: Test the wait archive
-        run: node apps/portfolio/test/parkdaily.test.mjs
-
-      # The history screen. Two implementations meet here: the function
-      # encodes a year of waits into a string and the browser decodes it and
-      # indexes into it by date. Disagree about where day N sits and every
-      # chart is silently shifted while still looking plausible, so the suite
-      # checks them against each other rather than each against a fixture.
-      # The screen itself is driven in a real browser by
-      # apps/portfolio/test/history-render.mjs, which needs Chromium and the
-      # live archive and so is not run here.
-      - name: Test the history screen
-        run: node apps/portfolio/test/hist.test.mjs
-
-      # Reducing a day of raw change rows to 24 numbers. The raw feed returns
-      # changes, not readings, and most of a ride's rows move a Lightning Lane
-      # return time while the standby wait sits still. Count rows instead of
-      # replaying them and a quiet hour with ten Lightning Lane updates reads
-      # as the busiest of the day. Re-run in four timezones, because the
-      # weekday split is silently rotated by a day in any negative-offset zone
-      # and CI is UTC.
-      - name: Test the hourly reducer
-        run: node apps/portfolio/test/parkhours.test.mjs
-
-      # The topic builder composes the line you read out loud, which is
-      # exactly the sort of thing that rots into "Desserts in in any park"
-      # unless something checks every subject against every place.
-      - name: Test 1 to 10
-        run: node apps/portfolio/test/scale.test.mjs
-
-      # Rooms, roles and turn order. The whole game is "only one person
-      # knows the number", so who may act when is worth proving. The
-      # security rules behind it have their own emulator suite, which CI
-      # does not run — see functions/test/scale-rules.test.mjs.
-      - name: Test 1 to 10 rooms
-        run: node apps/portfolio/test/room.test.mjs
-
-      # Party Room: all four games played start to finish in node, through a
-      # fake database round trip at every step, plus the host hand-over. The
-      # rules behind it have an emulator suite CI does not run; see
-      # functions/test/party-rules.test.mjs.
-      - name: Test Party Room
-        run: node apps/portfolio/test/party-room.test.mjs
-
-      # Swing Coach's geometry engine is inlined in its static page; the suite
-      # lifts it out of the shipped HTML and runs synthetic swings through it.
-      # No install needed.
-      - name: Test Swing Coach
-        working-directory: apps/portfolio
-        run: node test/swing-coach.test.mjs
-
-      # The caddy's distance model, geometry and recommendation engine are
-      # plain modules with no DOM, so they run the same way.
-      - name: Test Golf Caddy
-        working-directory: apps/portfolio
-        run: node test/caddy.test.mjs
-
-      # Meal Planner week math and inventory splitting. Pure functions, no
-      # install needed.
-      - name: Test Meal Planner helpers
-        working-directory: apps/portfolio
-        run: node test/meal-planner.test.mjs
-
-      # My Reading Buddy's recording-format choice, spread sizing, and page
-      # order helpers. Pure functions, no install needed.
-      - name: Test My Reading Buddy helpers
-        working-directory: apps/portfolio
-        run: node test/readingbuddy.test.mjs
-
-      # Seasonal Box HQ's date math, inbox order, seed agents, and the check
-      # that the client's stage machine and action registry match the copy the
-      # Cloud Functions enforce. Pure functions, no install needed.
-      - name: Test Seasonal Box helpers
-        working-directory: apps/portfolio
-        run: node test/seasonal-box.test.mjs
-
-      # Narrative Lab: page capture, the blind-pass mask, quote location, the
-      # four scores, and that every model output schema stays inside the
-      # structured-outputs subset; then the browser side (highlight segments,
-      # cascades, the Markdown vault and its zip). Pure functions, no install
-      # needed. The pipeline and rules suites need the Firestore emulator;
-      # see functions/test/README.md and apps/portfolio/test/README.md.
-      - name: Test Narrative Lab scoring and capture
-        run: node functions/test/narrative-pure.test.mjs
-
-      - name: Test Narrative Lab browser helpers
-        working-directory: apps/portfolio
-        run: node test/narrative-lab.test.mjs
-
-      # Tophat & Spears: the match simulation and lobby seat rules are pure
-      # modules shared by every player's browser. No install needed.
-      - name: Test Tophat & Spears
-        run: node apps/portfolio/test/tophat-spears.test.mjs
-
-      # Swarmbreak: level generation (every deck reachable, same map from the
-      # same seed), the match rules, the wire format and lobby seats. Plain
-      # modules, no install needed.
-      - name: Test Swarmbreak
-        run: node apps/portfolio/test/swarmbreak.test.mjs
-
-      # Casino: the blackjack engine through rigged shoes (payouts, insurance,
-      # splits, doubles, surrender, timeouts, host hand-over), the strategy
-      # chart checked cell by cell against the odds engine, the craps engine
-      # roll by roll with every house edge checked, and the drills.
-      # Plain modules, no install needed. The database rules behind tables
-      # with friends have an emulator suite CI does not run; see
-      # functions/test/casino-rules.test.mjs.
-      - name: Test Casino
-        run: node apps/portfolio/test/casino.test.mjs
-
-      # Camboy and its Sweat Boy cartridge: puddle layout, venues, power-ups,
-      # the returning players' slip check and the joystick math are plain
-      # modules. No install needed.
-      - name: Test Camboy and Sweat Boy
-        working-directory: apps/portfolio
-        run: node test/sweat-boy.test.mjs
-
-      # Boulder Smash on the Camboy: button combos, who gets hurt by what,
-      # and the city layouts. Plain modules, no install needed.
-      - name: Test Boulder Smash cartridge
-        working-directory: apps/portfolio
-        run: node test/boulder.test.mjs
-
-      # Dark Hat on the Camboy: the hat's maps, trick paths, names, story
-      # text and run saves. Plain modules, no install needed.
-      - name: Test Dark Hat cartridge
-        working-directory: apps/portfolio
-        run: node test/dark-hat.test.mjs
-
-      # Conway's DOOM on the Camboy: the Life engine, the guns and their
-      # eaters, and every level. Plain modules, no install needed.
-      - name: Test Conway's DOOM cartridge
-        working-directory: apps/portfolio
-        run: node test/conway-doom.test.mjs
-
-      # Camboku: every generated board must have exactly one answer and be
-      # finishable by logic alone, and hints must never point the wrong way.
-      # Plain module, no install needed.
-      - name: Test Camboku
-        working-directory: apps/portfolio
-        run: node test/camboku.test.mjs
-
-      # Daybook: layout, trackers, to-dos and the Skylight reader. Plain
-      # modules, no install needed.
-      - name: Test Daybook
-        run: node apps/portfolio/test/daybook.test.mjs
-
-      # Whistle Rig: pitch tracking, note splitting, instruments, MIDI.
-      # Plain modules, no install needed.
-      - name: Test Whistle Rig
-        run: node apps/portfolio/test/whistle.test.mjs
-
-      # Crowd Cannon: levels, gates, spinners, upgrades, saves.
-      # Plain modules, no install needed.
-      - name: Test Crowd Cannon
-        run: node apps/portfolio/test/crowd-cannon.test.mjs
-
-      # Lorekeeper: the rules engine (dice, checks, attacks, spells, dying,
-      # rests, levels), the hash-chained event log, the wiki graph, every DM
-      # tool and its rollback on refusal, the tool schemas, the context the
-      # model sees, and the page's renderer. Rigged dice, no install. The DM
-      # loop against a fake Claude API runs after the functions install below.
-      - name: Test Lorekeeper engine
-        run: node functions/test/lorekeeper-pure.test.mjs
-
-      # Face Bubbles: the round, shared seeds, face smoothing, rooms and
-      # rankings. Plain modules, no install needed. The database rules
-      # behind rooms with friends have an emulator suite CI does not run;
-      # see functions/test/bubbles-rules.test.mjs.
-      - name: Test Face Bubbles
-        run: node apps/portfolio/test/face-bubbles.test.mjs
-
-      # Smash Run: reading moves from pose landmarks, and the run itself.
-      # Plain modules, no install needed.
-      - name: Test Smash Run
-        run: node apps/portfolio/test/smash-run.test.mjs
-
-      # Battle Map: painting, filling, shapes, saving and undo.
-      # Plain modules, no install needed.
-      - name: Test Battle Map
-        run: node apps/portfolio/test/battle-map.test.mjs
-
       - name: Copy static apps into portfolio
         run: |
-          for app in playball canitwo recipebox psx solra disney-trivia tophat-spears party-room swarmbreak casino daybook whistle crowd-cannon lorekeeper face-bubbles smash-run battle-map; do
+          for app in $(grep -v '^#' apps/portfolio/static-apps.txt); do
             mkdir -p "apps/portfolio/public/projects/$app"
             rm -rf "apps/portfolio/public/projects/$app"
             cp -r "apps/$app" "apps/portfolio/public/projects/$app"
@@ -303,9 +137,17 @@ jobs:
                   "apps/portfolio/public/projects/$app/prototype.html"
           done
 
+      - name: Restore mail app build
+        id: mail
+        uses: actions/cache@v4
+        with:
+          path: apps/email/build
+          key: mail-build-${{ hashFiles('apps/email/src/**', 'apps/email/public/**', 'apps/email/package-lock.json', 'apps/email/.env.production') }}
+
       # The mail app is a CRA build, not a static copy. Its config comes from
       # apps/email/.env.production (public client identifiers only).
       - name: Test and build mail app
+        if: steps.mail.outputs.cache-hit != 'true'
         working-directory: apps/email
         run: |
           npm ci
@@ -327,6 +169,52 @@ jobs:
           npm ci
           npm run build
 
+      - name: Firebase credentials
+        if: github.event_name != 'pull_request'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SA" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT secret is not set. See the comment at the top of .github/workflows/deploy.yml"
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/firebase-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
+      - name: Deploy
+        if: github.event_name != 'pull_request'
+        run: |
+          npx firebase-tools@13 deploy --only hosting:portfolio,hosting:gramandpops,hosting:igatekeeper --project josh-cocciardi --non-interactive --force
+
+      - name: Deploy subdomain sites
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: |
+          targets="partyroom canitwo parkday camboku camboy swingcoach tophat swarmbreak casino mise channelsurfer sundaydesk readingbuddy mealplanner"
+          only=""
+          for t in $targets; do
+            site="josh-cocciardi-$t"
+            npx firebase-tools@13 hosting:sites:get "$site" --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
+              || npx firebase-tools@13 hosting:sites:create "$site" --project josh-cocciardi --non-interactive
+            only="${only:+$only,}hosting:$t"
+          done
+          npx firebase-tools@13 deploy --only "$only" --project josh-cocciardi --non-interactive --force
+
+  # The shared functions codebase.
+  functions:
+    name: Cloud Functions (default)
+    needs: [changes, test]
+    if: needs.changes.outputs.functions == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-functions-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
       - name: Install Cloud Functions dependencies
         working-directory: functions
         run: npm ci
@@ -337,9 +225,70 @@ jobs:
       - name: Test Lorekeeper DM loop
         run: node functions/test/lorekeeper-loop.test.mjs
 
-      # EzPayze: unit tests (schedule, plans, wording, tokens, billing), then
-      # build its functions codebase and web app. Rules and end-to-end suites
-      # need the emulators; see apps/ezpayze/README.md.
+      - name: Firebase credentials
+        if: github.event_name != 'pull_request'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SA" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT secret is not set. See the comment at the top of .github/workflows/deploy.yml"
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/firebase-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
+      - name: Deploy
+        if: github.event_name != 'pull_request'
+        run: |
+          npx firebase-tools@13 deploy --only functions:default --project josh-cocciardi --non-interactive --force
+
+  # Firestore, Realtime Database and Storage rules. Every app's rules live in
+  # these shared files, so they go out together.
+  rules:
+    name: Security rules
+    needs: [changes, test]
+    if: needs.changes.outputs.rules == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-rules-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Firebase credentials
+        if: github.event_name != 'pull_request'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SA" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT secret is not set. See the comment at the top of .github/workflows/deploy.yml"
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/firebase-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
+      - name: Deploy
+        if: github.event_name != 'pull_request'
+        run: |
+          npx firebase-tools@13 deploy --only firestore:rules,database,storage --project josh-cocciardi --non-interactive --force
+
+  # Unit tests (schedule, plans, wording, tokens, billing), then its functions
+  # codebase and web app. Rules and end-to-end suites need the emulators.
+  ezpayze:
+    name: EzPayze
+    needs: [changes, test]
+    if: needs.changes.outputs.ezpayze == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-ezpayze-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/ezpayze/web/package-lock.json
       - name: Test and build EzPayze functions
         working-directory: apps/ezpayze/functions
         run: |
@@ -352,9 +301,47 @@ jobs:
           npm ci
           npm run build
 
-      # Roy: the Expo app exported as a static web build, plus its functions
-      # codebase. The rules suite needs the database emulator; see
-      # apps/roy/README.md.
+      # firebase-tools reads the default functions codebase even when it only
+      # deploys this one, so its dependencies have to be installed too.
+      - name: Install default functions dependencies
+        if: github.event_name != 'pull_request'
+        working-directory: functions
+        run: npm ci
+
+      - name: Firebase credentials
+        if: github.event_name != 'pull_request'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SA" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT secret is not set. See the comment at the top of .github/workflows/deploy.yml"
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/firebase-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
+      - name: Deploy
+        if: github.event_name != 'pull_request'
+        run: |
+          npx firebase-tools@13 hosting:sites:get ezpayze --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
+            || npx firebase-tools@13 hosting:sites:create ezpayze --project josh-cocciardi --non-interactive
+          npx firebase-tools@13 deploy --only hosting:ezpayze,functions:ezpayze --project josh-cocciardi --non-interactive --force
+
+  # The Expo app exported as a static web build, plus its functions codebase.
+  roy:
+    name: Roy
+    needs: [changes, test]
+    if: needs.changes.outputs.roy == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-roy-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/roy/package-lock.json
       - name: Build Roy web app
         working-directory: apps/roy
         run: |
@@ -365,8 +352,48 @@ jobs:
         working-directory: apps/roy/functions
         run: npm ci
 
-      # Weather: another Expo app exported for the web, plus a functions
-      # codebase that proxies Pirate Weather and asks Claude for summaries.
+      # firebase-tools reads the default functions codebase even when it only
+      # deploys this one, so its dependencies have to be installed too.
+      - name: Install default functions dependencies
+        if: github.event_name != 'pull_request'
+        working-directory: functions
+        run: npm ci
+
+      - name: Firebase credentials
+        if: github.event_name != 'pull_request'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SA" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT secret is not set. See the comment at the top of .github/workflows/deploy.yml"
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/firebase-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
+      - name: Deploy
+        if: github.event_name != 'pull_request'
+        run: |
+          npx firebase-tools@13 hosting:sites:get josh-cocciardi-roy --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
+            || npx firebase-tools@13 hosting:sites:create josh-cocciardi-roy --project josh-cocciardi --non-interactive
+          npx firebase-tools@13 deploy --only hosting:roy,functions:roy --project josh-cocciardi --non-interactive --force
+
+  # Another Expo app, built twice (Weather and notlight sky), plus a functions
+  # codebase that proxies Pirate Weather. Its keys live in Firestore, not CI.
+  weather:
+    name: Weather and notlight sky
+    needs: [changes, test]
+    if: needs.changes.outputs.weather == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-weather-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/weather/package-lock.json
       - name: Build Weather web app
         working-directory: apps/weather
         run: |
@@ -381,10 +408,50 @@ jobs:
           npm ci
           npm test
 
-      # Verdict: an Expo app exported for the web (like Roy and Weather), plus
-      # its functions codebase. Its rules go out with the shared
-      # firestore.rules above; its TMDB token lives in Firestore
-      # (verdict_secrets/keys), not in CI. See apps/verdict/README.md.
+      # firebase-tools reads the default functions codebase even when it only
+      # deploys this one, so its dependencies have to be installed too.
+      - name: Install default functions dependencies
+        if: github.event_name != 'pull_request'
+        working-directory: functions
+        run: npm ci
+
+      - name: Firebase credentials
+        if: github.event_name != 'pull_request'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SA" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT secret is not set. See the comment at the top of .github/workflows/deploy.yml"
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/firebase-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
+      - name: Deploy
+        if: github.event_name != 'pull_request'
+        run: |
+          npx firebase-tools@13 hosting:sites:get josh-cocciardi-weather --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
+            || npx firebase-tools@13 hosting:sites:create josh-cocciardi-weather --project josh-cocciardi --non-interactive
+          npx firebase-tools@13 hosting:sites:get josh-cocciardi-notlightsky --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
+            || npx firebase-tools@13 hosting:sites:create josh-cocciardi-notlightsky --project josh-cocciardi --non-interactive
+          npx firebase-tools@13 deploy --only hosting:weather,hosting:notlightsky,functions:weather --project josh-cocciardi --non-interactive --force
+
+  # An Expo app plus its functions codebase. Its rules go out with the shared
+  # firestore.rules; its TMDB token lives in Firestore, not CI.
+  verdict:
+    name: Verdict
+    needs: [changes, test]
+    if: needs.changes.outputs.verdict == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-verdict-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/verdict/package-lock.json
       - name: Build Verdict web app
         working-directory: apps/verdict
         run: |
@@ -398,81 +465,27 @@ jobs:
           npm ci
           npm test
 
-      - name: Deploy hosting + Firestore rules
+      # firebase-tools reads the default functions codebase even when it only
+      # deploys this one, so its dependencies have to be installed too.
+      - name: Install default functions dependencies
+        if: github.event_name != 'pull_request'
+        working-directory: functions
+        run: npm ci
+
+      - name: Firebase credentials
+        if: github.event_name != 'pull_request'
         env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           if [ -z "$FIREBASE_SA" ]; then
-            echo "::error::FIREBASE_SERVICE_ACCOUNT secret is not set — see the comment at the top of .github/workflows/deploy.yml"
+            echo "::error::FIREBASE_SERVICE_ACCOUNT secret is not set. See the comment at the top of .github/workflows/deploy.yml"
             exit 1
           fi
-          printf '%s' "$FIREBASE_SA" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          npx firebase-tools@13 deploy --only hosting:portfolio,hosting:gramandpops,hosting:igatekeeper,firestore:rules,database,storage,functions:default --project josh-cocciardi --non-interactive --force
-
-      # EzPayze ships separately (its rules went out above with the shared
-      # rules files). Creates the Hosting site the first time.
-      - name: Deploy EzPayze
-        continue-on-error: true
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
-        run: |
-          npx firebase-tools@13 hosting:sites:get ezpayze --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
-            || npx firebase-tools@13 hosting:sites:create ezpayze --project josh-cocciardi --non-interactive
-          npx firebase-tools@13 deploy --only hosting:ezpayze,functions:ezpayze --project josh-cocciardi --non-interactive --force
-
-      # Roy ships separately too (its database rules went out above).
-      # Creates the Hosting site the first time.
-      - name: Deploy Roy
-        continue-on-error: true
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
-        run: |
-          npx firebase-tools@13 hosting:sites:get josh-cocciardi-roy --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
-            || npx firebase-tools@13 hosting:sites:create josh-cocciardi-roy --project josh-cocciardi --non-interactive
-          npx firebase-tools@13 deploy --only hosting:roy,functions:roy --project josh-cocciardi --non-interactive --force
-
-      # Weather ships separately too. Creates the Hosting site the first time.
-      # Its keys live in Firestore (weather_secrets/keys), not in CI.
-      - name: Deploy Weather
-        continue-on-error: true
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
-        run: |
-          npx firebase-tools@13 hosting:sites:get josh-cocciardi-weather --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
-            || npx firebase-tools@13 hosting:sites:create josh-cocciardi-weather --project josh-cocciardi --non-interactive
-          npx firebase-tools@13 hosting:sites:get josh-cocciardi-notlightsky --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
-            || npx firebase-tools@13 hosting:sites:create josh-cocciardi-notlightsky --project josh-cocciardi --non-interactive
-          npx firebase-tools@13 deploy --only hosting:weather,hosting:notlightsky,functions:weather --project josh-cocciardi --non-interactive --force
-
-      # Creates the Hosting site the first time.
-      - name: Deploy Verdict
-        continue-on-error: true
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/firebase-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
+      - name: Deploy
+        if: github.event_name != 'pull_request'
         run: |
           npx firebase-tools@13 hosting:sites:get josh-cocciardi-verdict --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
             || npx firebase-tools@13 hosting:sites:create josh-cocciardi-verdict --project josh-cocciardi --non-interactive
           npx firebase-tools@13 deploy --only hosting:verdict,functions:verdict --project josh-cocciardi --non-interactive --force
-
-      # Apps on their own subdomains (partyroom.joshcocciardi.com and so on).
-      # Each is its own Hosting site: the static apps serve their clean copy
-      # from apps/portfolio/build/projects/<app>, and the React tools serve
-      # the portfolio build, which renders the one tool its hostname names
-      # (src/site/domains.js). Creates each site the first time. Connecting
-      # the custom domains is a one-time step in the Firebase console; see
-      # apps/portfolio/SUBDOMAINS.md.
-      - name: Deploy subdomain sites
-        continue-on-error: true
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
-        run: |
-          targets="partyroom canitwo parkday camboku camboy swingcoach tophat swarmbreak casino mise channelsurfer sundaydesk readingbuddy mealplanner"
-          only=""
-          for t in $targets; do
-            site="josh-cocciardi-$t"
-            npx firebase-tools@13 hosting:sites:get "$site" --project josh-cocciardi --non-interactive >/dev/null 2>&1 \
-              || npx firebase-tools@13 hosting:sites:create "$site" --project josh-cocciardi --non-interactive
-            only="${only:+$only,}hosting:$t"
-          done
-          npx firebase-tools@13 deploy --only "$only" --project josh-cocciardi --non-interactive --force

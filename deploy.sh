@@ -68,6 +68,8 @@
 #                       → served at /projects/face-bubbles
 #   apps/smash-run/     - Smash Run: turn green and smash down the road with your whole body (static, on-device pose)
 #                       → served at /projects/smash-run
+#   apps/caroling/      - Caroling Songbook: our 15-carol songbook for singing door to door (static)
+#                       → served at /projects/caroling
 #   apps/battle-map/    - Battle Map: paint a tabletop battle map on a grid, add houses, towers and walls (static)
 #                       → served at /projects/battle-map
 #
@@ -99,6 +101,7 @@ WHISTLE_DIR="$ROOT_DIR/apps/whistle"
 CANNON_DIR="$ROOT_DIR/apps/crowd-cannon"
 BUBBLES_DIR="$ROOT_DIR/apps/face-bubbles"
 SMASHRUN_DIR="$ROOT_DIR/apps/smash-run"
+CAROLING_DIR="$ROOT_DIR/apps/caroling"
 BATTLEMAP_DIR="$ROOT_DIR/apps/battle-map"
 WORKBOOK_DIR="$ROOT_DIR/apps/workbook"
 GATEKEEPER_DIR="$ROOT_DIR/apps/gatekeeper/app"
@@ -412,6 +415,14 @@ build_smashrun() {
     success "smash-run copied"
 }
 
+build_caroling() {
+    log "Copying caroling to portfolio/public/projects/caroling (no build step)..."
+    mkdir -p "$PORTFOLIO_DIR/public/projects/caroling"
+    rm -rf "$PORTFOLIO_DIR/public/projects/caroling"/*
+    cp -r "$CAROLING_DIR"/* "$PORTFOLIO_DIR/public/projects/caroling/"
+    success "caroling copied"
+}
+
 build_battlemap() {
     # No build step. The map model is a pure module with a dependency-free suite.
     log "Testing Battle Map..."
@@ -505,6 +516,7 @@ deploy_hosting() {
     echo "  Crowd Cannon:   https://www.joshcocciardi.com/projects/crowd-cannon  (short link: /cannon)"
     echo "  Face Bubbles:   https://www.joshcocciardi.com/projects/face-bubbles  (short link: /bubbles)"
     echo "  Smash Run:      https://www.joshcocciardi.com/projects/smash-run  (short link: /smash)"
+    echo "  Caroling:       https://www.joshcocciardi.com/projects/caroling  (short link: /caroling)"
     echo "  Battle Map:     https://www.joshcocciardi.com/projects/battle-map  (short link: /battlemap)"
     echo "  Camboy:         https://www.joshcocciardi.com/projects/camboy  (Sweat Boy, Boulder Smash, Dark Hat, Conway's DOOM)"
     echo "  Camboku:        https://www.joshcocciardi.com/projects/camboku  (short link: /camboku)"
@@ -674,6 +686,7 @@ case "${1:-all}" in
         build_cannon
         build_bubbles
         build_smashrun
+        build_caroling
         build_battlemap
         build_workbook
         build_portfolio
@@ -961,6 +974,14 @@ case "${1:-all}" in
         build_portfolio
         deploy_hosting
         ;;
+    caroling)
+        echo "========================================"
+        echo "  Deploying Caroling Songbook"
+        echo "========================================"
+        build_caroling
+        build_portfolio
+        deploy_hosting
+        ;;
     battlemap)
         echo "========================================"
         echo "  Deploying Battle Map"
@@ -971,7 +992,7 @@ case "${1:-all}" in
         ;;
     *)
         echo "Unknown command: $1"
-        echo "Usage: ./deploy.sh [all|portfolio|email|moments|collector|workbook|playball|canitwo|recipebox|psx|solra|myreadingbuddy|mise|seasonal-box|narrative-lab|gatekeeper|tophat|party|swarm|casino|lorekeeper|daybook|whistle|cannon|bubbles|smash|battlemap|roy|weather|verdict|subdomains|ezpayze|firestore|storage]"
+        echo "Usage: ./deploy.sh [all|portfolio|email|moments|collector|workbook|playball|canitwo|recipebox|psx|solra|myreadingbuddy|mise|seasonal-box|narrative-lab|gatekeeper|tophat|party|swarm|casino|lorekeeper|daybook|whistle|cannon|bubbles|smash|caroling|battlemap|roy|weather|verdict|subdomains|ezpayze|firestore|storage]"
         exit 1
         ;;
 esac

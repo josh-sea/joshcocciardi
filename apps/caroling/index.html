@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Caroling Songbook</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Our caroling songbook: 15 Christmas carols for singing door to door.">
+<meta name="theme-color" content="#2a050b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--bg:#3a0710;--bg2:#1f0307;--bar:#1c0306f2;--ink:#fff6ea;--soft:#f3d9c9;--line:#7a2633;--gold:#ffd27a;--pine:#1f6b45;--pine2:#2f8a5b;--berry:#d8323f;--fs:22px}
+*{box-sizing:border-box;min-width:0}
+html{min-height:100%;background:radial-gradient(ellipse at 50% -10%,#6b1322 0%,var(--bg) 45%,var(--bg2) 100%) fixed var(--bg2)}
+body{margin:0;color:var(--ink);font:17px/1.5 Georgia,"Times New Roman",serif;overflow-x:clip}
+/* Snow sits behind the page in the root stacking context so the scanned pages can blend onto the background. */
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+main{max-width:720px;margin:auto;padding:max(20px,env(safe-area-inset-top)) 18px 120px}
+a,button{color:inherit;font:inherit;-webkit-tap-highlight-color:#ffd27a44}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}
+[hidden]{display:none!important}
+
+/* Index header */
+.cover{text-align:center;padding:18px 0 8px}
+.cover .star{font-size:34px;color:var(--gold);text-shadow:0 0 18px #ffd27aaa;line-height:1}
+.cover h1{font-size:40px;line-height:1.05;margin:6px 0 4px;letter-spacing:.5px;text-wrap:balance}
+.cover p{margin:0;color:var(--soft);font-style:italic}
+.garland{height:22px;margin:16px auto 18px;max-width:520px;
+  background:
+    radial-gradient(circle,var(--berry) 0 4px,transparent 5px) 0 9px/44px 22px repeat-x,
+    radial-gradient(circle,var(--gold) 0 3px,transparent 4px) 22px 9px/44px 22px repeat-x,
+    linear-gradient(var(--pine),var(--pine)) 0 10px/100% 3px no-repeat}
+
+/* Song list */
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ol a{display:flex;gap:14px;align-items:center;min-height:56px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;
+  background:linear-gradient(90deg,#ffffff0d,#ffffff04);text-decoration:none;font-size:20px;line-height:1.2;transition:background .15s,border-color .15s}
+ol a:hover,ol a:active{background:#ffffff14;border-color:var(--gold)}
+ol b{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--pine);color:#fff;font:bold 15px Arial,sans-serif;box-shadow:inset 0 0 0 2px var(--pine2)}
+ol li:nth-child(even) b{background:var(--berry);box-shadow:inset 0 0 0 2px #ef5a64}
+ol span{flex:1}
+ol em{font-style:normal;color:var(--gold);opacity:.7;font-size:15px}
+.foot{text-align:center;color:var(--soft);opacity:.7;font-size:14px;margin-top:26px}
+
+/* Song page */
+#song h1{font-size:30px;line-height:1.12;margin:4px 0 2px;text-wrap:balance}
+#song h1:focus{outline:0}
+#song .num{font:bold 13px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--gold)}
+#song .garland{margin:12px 0 20px;max-width:none}
+#words{font-size:var(--fs);line-height:1.42}
+#words p{margin:0 0 1.1em}
+#words span.l{display:block;padding-left:1em;text-indent:-1em}
+#words .ch{line-height:2.25}
+.ch i{display:inline-block;position:relative;text-indent:0;min-width:1.5em;font-style:normal}
+.ch i::before{content:attr(data-c);position:absolute;left:0;top:-1.15em;font:bold .62em/2 Arial,sans-serif;color:var(--gold)}
+.pic{overflow-x:auto;margin:0 -8px}
+.pic img{display:block;width:calc(100% * var(--z,1));max-width:none;filter:invert(1) sepia(.15);mix-blend-mode:screen}
+
+/* Bottom bar */
+nav{position:fixed;z-index:2;inset:auto 0 0;background:var(--bar);backdrop-filter:blur(6px);border-top:2px solid var(--pine);padding:8px 10px max(8px,env(safe-area-inset-bottom,0px))}
+nav div{max-width:700px;margin:auto;display:grid;grid-template-columns:1fr 1.3fr 1fr 50px 50px;gap:7px}
+nav a,nav button{display:grid;place-items:center;min-height:50px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-decoration:none;font:bold 16px Arial,sans-serif;cursor:pointer;padding:0}
+nav a.home{background:var(--gold);border-color:var(--gold);color:#26040a}
+@media (min-width:600px){.cover h1{font-size:48px}#song h1{font-size:36px}}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<main>
+<section id="index">
+  <header class="cover">
+    <div class="star" aria-hidden="true">&#9733;</div>
+    <h1>Caroling Songbook</h1>
+    <p>Fifteen carols for singing door to door</p>
+  </header>
+  <div class="garland" aria-hidden="true"></div>
+  <ol id="list"></ol>
+  <p class="foot">Merry Christmas from the Cocciardis &#127876;</p>
+</section>
+<section id="song" hidden>
+  <div class="num" id="num"></div>
+  <h1 id="title" tabindex="-1"></h1>
+  <div class="garland" aria-hidden="true"></div>
+  <div id="words"></div>
+</section>
+</main>
+<nav id="bar" hidden aria-label="Songs"><div><a id="prev">&#8592; Back</a><a class="home" href="#">Index</a><a id="next">Next &#8594;</a><button id="small" aria-label="Smaller text">A&#8722;</button><button id="big" aria-label="Larger text">A+</button></div></nav>
+<script>
+{
+// Blank line = new verse. [G]word puts a chord above the word. img = scan of the songbook page.
+const songs=[
+{t:"Joy to the World",w:`Joy to the world! the Lord is come:
+Let earth receive her King;
+Let every heart prepare Him room;
+And heav'n and nature sing,
+And heav'n and nature sing,
+And heav'n and heav'n and nature sing.
+
+Joy to the earth! the Saviour reigns:
+Let men their songs employ,
+While fields and floods, rocks, hills and plains,
+Repeat the sounding joy,
+Repeat the sounding joy,
+Repeat, repeat the sounding joy.`},
+{t:"O Come All Ye Faithful",w:`O come, all ye faithful, joyful and triumphant,
+O come ye, O come ye to Bethlehem;
+Come and behold Him born the King of Angels:
+
+O come, let us adore Him,
+O come, let us adore Him,
+O come, let us adore Him,
+Christ, the Lord.
+
+Sing, choirs of angels, sing in exultation
+Sing, all ye citizens of heav'n above;
+Glory to God in the highest.
+
+O come, let us adore Him,
+O come, let us adore Him,
+O come, let us adore Him,
+Christ, the Lord.`},
+{t:"We Three Kings of Orient Are",w:`We three Kings of Orient are
+Bearing gifts we traverse afar
+Field and Fountain
+Moor and Mountain following Yonder Star
+
+Oh! Star of wonder, star of night
+Star with Royal Beauty Bright,
+Westward leading still proceeding
+Guide us to thy perfect light.
+
+Glorious now, Behold Him arise,
+King and God and sacrifice,
+Alleluia, Alleluia
+Earth to Heavens replies.
+
+Oh! Star of wonder, star of night
+Star with Royal Beauty bright
+Westward leading still proceeding
+Guide us to thy perfect light.`},
+{t:"Hark, the Herald Angels Sing",w:`Hark! the herald angels sing,
+"Glory to the newborn King,"
+Peace on earth, and mercy mild,
+God and sinners reconcil'd.
+Joyful all ye nations, rise,
+Join the triumph of the skies;
+With th'angelic host proclaim,
+Christ is born in Bethlehem.
+
+Hark the Herald Angels sing,
+Glory to the newborn King.
+
+Hail, the heav'nly Prince of Peace,
+Hail the Sun of Righteousness!
+Light and life to all He brings,
+Ris'n with healing in His wings.
+Mild He lays His glory by
+Born that man no more may die;
+Born to raise the sons of earth;
+Born to give them second birth.
+
+Hark the Herald Angels sing,
+Glory to the newborn King.`},
+{t:"The First Noel",w:`The first Noel the angel did say
+Was to certain poor shepherds in fields as they lay
+In fields where they lay keeping their sheep
+On a cold winter's night that was so deep
+Noel, Noel, Noel, Noel
+Born is the King of Israel.
+
+They looked up and saw a star
+Shining in the East, beyond them far.
+And to the earth it gave great light.
+And so it continued both day and night.
+Noel, Noel, Noel, Noel.
+Born is the King of Israel.`},
+{t:"Deck the Hall with Boughs of Holly",w:`Deck the hall with boughs of holly,
+Fa la la la la la la la la
+'Tis the season to be jolly
+Fa la la la la la la la la
+Don we now our gay apparel;
+Fa la la la la la la la la.
+Troll the ancient Yuletide carol,
+Fa la la la la la la la la.
+
+See the blazing yule before us
+Fa la la la la la la la la
+Strike the harp and join the chorus
+Fa la la la la la la la la
+Follow me in merry measure
+Fa la la la la la la la la
+While I tell of Yuletide treasure
+Fa la la la la la la la la.`},
+{t:"It Came Upon the Midnight Clear",w:`It came upon the midnight clear,
+That glorious song of old,
+From angels, bending near the earth,
+To touch their harps of gold:
+"Peace on the earth, goodwill to men
+From heav'ns all gracious king."
+The world in solemn stillness lay
+To hear the angels sing.
+
+For lo! the days are hast'ning on,
+By prophets seen of old,
+When with the ever circling years,
+Shall come the time foretold.
+When the new heav'n and earth shall own
+The Prince of Peace their king,
+And the whole world send back the song
+Which now the angels sing.`},
+{t:"Holy Night (Silent Night)",w:`Silent night, Holy night,
+All is calm, all is bright
+Round yon Virgin mother and child.
+Holy infant so tender and mild,
+Sleep in heavenly peace,
+Sleep in Heavenly peace!
+
+Silent night, Holy night,
+Son of God, love's pure light
+Radiant beams from Thy holy face.
+With the dawn of redeeming grace,
+Jesus, Lord at Thy birth.
+Jesus, Lord at Thy birth.`},
+{t:"O Little Town of Bethlehem",w:`O little town of Bethlehem!
+How still we see thee lie;
+Above thy deep and dreamless sleep
+The silent stars go by:
+Yet in thy dark streets shineth
+The everlasting Light;
+The hopes and fears of all the years,
+Are met in thee tonight.
+
+For Christ is born of Mary,
+And gather'd all above,
+While mortals sleep, the angels keep
+Their watch of wond'ring love.
+O morning stars, together
+Proclaim the holy birth!
+And praises sing to God the King,
+And peace to men on earth.`},
+{t:"Jingle Bells",w:`Dashing thro' the snow
+in a one horse open sleigh
+While o'er the field we go
+Laughing all the way
+Bells on bobtails ring
+Making spirits bright
+What fun it is to ride and sing
+a sleighing song tonight.
+
+Jingle bells, jingle bells
+jingle all the way
+Oh what fun it is to ride
+in a one horse open sleigh
+
+Jingle bells, jingle bells
+jingle all the way
+Oh what fun it is to ride
+in a one horse open sleigh`},
+{t:"White Christmas",img:"/projects/caroling/img/white-christmas.png"},
+{t:"Rudolph the Red-Nosed Reindeer",img:"/projects/caroling/img/rudolph.png"},
+{t:"Santa Claus Is Comin' to Town",img:"/projects/caroling/img/santa-claus.png"},
+{t:"O Christmas Tree (O Tannenbaum)",w:`O Christmas Tree, O Christmas Tree,
+How faithful are thy branches!
+O Christmas Tree, O Christmas Tree,
+How faithful are thy branches!
+Green not alone in Summer time,
+But in the Winter's frost and rime;
+O Christmas Tree, O Christmas Tree,
+How faithful are thy branches.
+
+'Tis not alone in Summer's sheen,
+Its boughs are broad, its leaves are green:
+It blooms for us when wild winds blow,
+And earth is white with feath'ry snow:
+A voice tells all its boughs among
+Of shepherd's watch and angel's song;
+Of holy Babe in manger low.
+The story of so long ago.`},
+{t:"We Wish You a Merry Christmas",w:`[G]We wish you a merry [C]Christmas, [E7]we [A7]wish you a merry [D7]Christmas,
+[D7]We [G7]wish you a merry [C]Christmas, [G]and a [Am]happy [D7]New [G]Year!
+
+[G]Good tidings to [D]you, wher[C]ever you [G]are,
+[G]Good tidings for Christmas and a [Am]happy [D7]New [G]Year!
+
+[G]Oh bring us a figgy [C]pudding, [E7]oh [A7]bring us a figgy [D7]pudding,
+[D7]Oh [G7]bring us a figgy [C]pudding [G]and a [Am]cup of [D7]good [G]cheer!
+
+@CH@
+
+[G]Oh we won't go until we [C]got some, oh [E7]we [A7]won't go until we [D7]got some,
+[D7]Oh [G7]we won't go until we [C]got some, [G]so [Am]bring some [D7]out [G]here!
+
+@CH@
+
+[G]We wish you a merry [C]Christmas, [E7]we [A7]wish you a merry [D7]Christmas,
+[D7]We [G7]wish you a merry [C]Christmas [G]and a [Am]happy [D7]New [G]Year!
+
+@CH@`}
+];
+const N=songs.length,$=i=>document.getElementById(i);
+const carol=songs.find(s=>s.w&&s.w.includes("@CH@"));
+if(carol)carol.w=carol.w.replaceAll("@CH@",carol.w.split("\n\n")[1]);
+const esc=t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+$("list").innerHTML=songs.map((s,i)=>`<li><a href="#song-${i+1}"><b>${i+1}</b><span>${esc(s.t)}</span>${s.w&&s.w.includes("[")?"<em>chords</em>":""}</a></li>`).join("");
+let fs=22,y=0;
+try{fs=+localStorage.getItem("carol-size")||22}catch(e){}
+const size=d=>{fs=Math.min(40,Math.max(16,fs+d));const r=document.documentElement.style;r.setProperty("--fs",fs+"px");r.setProperty("--z",Math.max(1,fs/22));try{localStorage.setItem("carol-size",fs)}catch(e){}};
+const show=()=>{
+  const n=+(location.hash.match(/^#song-(\d+)$/)||[])[1],s=songs[n-1];
+  if(s&&$("song").hidden)y=scrollY;
+  $("index").hidden=!!s;$("song").hidden=$("bar").hidden=!s;
+  if(!s){document.title="Caroling Songbook";scrollTo(0,y);return}
+  document.title=s.t+" | Caroling Songbook";
+  $("num").textContent="Carol "+n+" of "+N;
+  $("title").textContent=s.t;
+  $("words").innerHTML=s.img?`<div class="pic"><img src="${s.img}" alt="Songbook page for ${esc(s.t)}"></div>`
+   :s.w.split("\n\n").map(v=>`<p${v.includes("[")?' class="ch"':""}>`+v.split("\n").map(l=>`<span class="l">${esc(l).replace(/\[(\w+)\]([^\s\[]+)/g,'<i data-c="$1">$2</i>')}</span>`).join("")+"</p>").join("");
+  $("prev").href="#song-"+(n>1?n-1:N);$("next").href="#song-"+(n<N?n+1:1);
+  scrollTo(0,0);$("title").focus({preventScroll:true});
+};
+$("small").onclick=()=>size(-2);$("big").onclick=()=>size(2);
+addEventListener("hashchange",show);size(0);show();
+
+// Gentle snowfall; off for people who prefer reduced motion.
+const c=$("snow"),g=c.getContext("2d");
+if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
+  let W,H,flakes=[];
+  const fit=()=>{const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);
+    const want=Math.round(Math.min(90,W*H/9000));
+    while(flakes.length<want)flakes.push({x:Math.random()*W,y:Math.random()*H,r:.8+Math.random()*2.2,v:.25+Math.random()*.7,p:Math.random()*6.28});
+    flakes.length=want};
+  addEventListener("resize",fit);fit();
+  const tick=()=>{g.clearRect(0,0,W,H);
+    for(const f of flakes){f.y+=f.v;f.p+=.01;f.x+=Math.sin(f.p)*.35;
+      if(f.y>H+4){f.y=-4;f.x=Math.random()*W}
+      g.globalAlpha=.35+f.r/6;g.beginPath();g.arc(f.x,f.y,f.r,0,6.283);g.fillStyle="#fff";g.fill()}
+    requestAnimationFrame(tick)};
+  tick();
+}
+}
+</script>
+</body>
+</html>

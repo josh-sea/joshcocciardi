@@ -1,0 +1,20 @@
+# Static apps copied into the portfolio build at /projects/<name>.
+# One per line. CI (.github/workflows/deploy.yml) reads this list.
+playball
+canitwo
+recipebox
+psx
+solra
+disney-trivia
+tophat-spears
+party-room
+swarmbreak
+casino
+daybook
+whistle
+crowd-cannon
+lorekeeper
+face-bubbles
+smash-run
+caroling
+battle-map
