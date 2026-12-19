@@ -118,6 +118,10 @@
           "destination": "/projects/smash-run/index.html"
         },
         {
+          "source": "/projects/caroling/**",
+          "destination": "/projects/caroling/index.html"
+        },
+        {
           "source": "!/projects/**",
           "destination": "/index.html"
         }
@@ -444,6 +448,11 @@
         {
           "source": "/smash",
           "destination": "/projects/smash-run/",
+          "type": 301
+        },
+        {
+          "source": "/caroling{,/**}",
+          "destination": "/projects/caroling/",
           "type": 301
         },
         {
