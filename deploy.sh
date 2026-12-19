@@ -68,6 +68,8 @@
 #                       → served at /projects/face-bubbles
 #   apps/smash-run/     - Smash Run: turn green and smash down the road with your whole body (static, on-device pose)
 #                       → served at /projects/smash-run
+#   apps/caroling/      - Caroling Songbook: our 15-carol songbook for singing door to door (static)
+#                       → served at /projects/caroling
 #
 # Hosting is multi-site: the "portfolio" target deploys apps/portfolio/build/
 # (all sub-apps are built into apps/portfolio/public/ before portfolio builds),
@@ -97,6 +99,7 @@ WHISTLE_DIR="$ROOT_DIR/apps/whistle"
 CANNON_DIR="$ROOT_DIR/apps/crowd-cannon"
 BUBBLES_DIR="$ROOT_DIR/apps/face-bubbles"
 SMASHRUN_DIR="$ROOT_DIR/apps/smash-run"
+CAROLING_DIR="$ROOT_DIR/apps/caroling"
 WORKBOOK_DIR="$ROOT_DIR/apps/workbook"
 GATEKEEPER_DIR="$ROOT_DIR/apps/gatekeeper/app"
 
@@ -409,6 +412,14 @@ build_smashrun() {
     success "smash-run copied"
 }
 
+build_caroling() {
+    log "Copying caroling to portfolio/public/projects/caroling (no build step)..."
+    mkdir -p "$PORTFOLIO_DIR/public/projects/caroling"
+    rm -rf "$PORTFOLIO_DIR/public/projects/caroling"/*
+    cp -r "$CAROLING_DIR"/* "$PORTFOLIO_DIR/public/projects/caroling/"
+    success "caroling copied"
+}
+
 build_portfolio() {
     # Swing Coach ships as a single static page inside public/, with its swing
     # geometry inlined. The suite lifts that engine out of the page and runs
@@ -487,6 +498,7 @@ deploy_hosting() {
     echo "  Crowd Cannon:   https://www.joshcocciardi.com/projects/crowd-cannon  (short link: /cannon)"
     echo "  Face Bubbles:   https://www.joshcocciardi.com/projects/face-bubbles  (short link: /bubbles)"
     echo "  Smash Run:      https://www.joshcocciardi.com/projects/smash-run  (short link: /smash)"
+    echo "  Caroling:       https://www.joshcocciardi.com/projects/caroling  (short link: /caroling)"
     echo "  Camboy:         https://www.joshcocciardi.com/projects/camboy  (Sweat Boy, Boulder Smash, Dark Hat, Conway's DOOM)"
     echo "  Camboku:        https://www.joshcocciardi.com/projects/camboku  (short link: /camboku)"
     echo "  Meal Planner:   https://www.joshcocciardi.com/tools/meal-planner"
@@ -655,6 +667,7 @@ case "${1:-all}" in
         build_cannon
         build_bubbles
         build_smashrun
+        build_caroling
         build_workbook
         build_portfolio
         deploy_firestore
@@ -941,9 +954,17 @@ case "${1:-all}" in
         build_portfolio
         deploy_hosting
         ;;
+    caroling)
+        echo "========================================"
+        echo "  Deploying Caroling Songbook"
+        echo "========================================"
+        build_caroling
+        build_portfolio
+        deploy_hosting
+        ;;
     *)
         echo "Unknown command: $1"
-        echo "Usage: ./deploy.sh [all|portfolio|email|moments|collector|workbook|playball|canitwo|recipebox|psx|solra|myreadingbuddy|mise|seasonal-box|narrative-lab|gatekeeper|tophat|party|swarm|casino|lorekeeper|daybook|whistle|cannon|bubbles|smash|roy|weather|verdict|subdomains|ezpayze|firestore|storage]"
+        echo "Usage: ./deploy.sh [all|portfolio|email|moments|collector|workbook|playball|canitwo|recipebox|psx|solra|myreadingbuddy|mise|seasonal-box|narrative-lab|gatekeeper|tophat|party|swarm|casino|lorekeeper|daybook|whistle|cannon|bubbles|smash|caroling|roy|weather|verdict|subdomains|ezpayze|firestore|storage]"
         exit 1
         ;;
 esac
