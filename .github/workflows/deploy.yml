@@ -301,6 +301,13 @@ jobs:
           npm ci
           npm run build
 
+      # firebase-tools reads the default functions codebase even when it only
+      # deploys this one, so its dependencies have to be installed too.
+      - name: Install default functions dependencies
+        if: github.event_name != 'pull_request'
+        working-directory: functions
+        run: npm ci
+
       - name: Firebase credentials
         if: github.event_name != 'pull_request'
         env:
@@ -343,6 +350,13 @@ jobs:
 
       - name: Install Roy functions dependencies
         working-directory: apps/roy/functions
+        run: npm ci
+
+      # firebase-tools reads the default functions codebase even when it only
+      # deploys this one, so its dependencies have to be installed too.
+      - name: Install default functions dependencies
+        if: github.event_name != 'pull_request'
+        working-directory: functions
         run: npm ci
 
       - name: Firebase credentials
@@ -394,6 +408,13 @@ jobs:
           npm ci
           npm test
 
+      # firebase-tools reads the default functions codebase even when it only
+      # deploys this one, so its dependencies have to be installed too.
+      - name: Install default functions dependencies
+        if: github.event_name != 'pull_request'
+        working-directory: functions
+        run: npm ci
+
       - name: Firebase credentials
         if: github.event_name != 'pull_request'
         env:
@@ -443,6 +464,13 @@ jobs:
         run: |
           npm ci
           npm test
+
+      # firebase-tools reads the default functions codebase even when it only
+      # deploys this one, so its dependencies have to be installed too.
+      - name: Install default functions dependencies
+        if: github.event_name != 'pull_request'
+        working-directory: functions
+        run: npm ci
 
       - name: Firebase credentials
         if: github.event_name != 'pull_request'
