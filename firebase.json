@@ -122,6 +122,10 @@
           "destination": "/projects/caroling/index.html"
         },
         {
+          "source": "/projects/battle-map/**",
+          "destination": "/projects/battle-map/index.html"
+        },
+        {
           "source": "!/projects/**",
           "destination": "/index.html"
         }
@@ -346,6 +350,15 @@
           ]
         },
         {
+          "source": "/projects/battle-map/**/*.@(js|css)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
           "source": "/projects/tophat-spears/**/*.@(js|css)",
           "headers": [
             {
@@ -453,6 +466,11 @@
         {
           "source": "/caroling{,/**}",
           "destination": "/projects/caroling/",
+          "type": 301
+        },
+        {
+          "source": "/battlemap",
+          "destination": "/projects/battle-map/",
           "type": 301
         },
         {

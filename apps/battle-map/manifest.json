@@ -1,0 +1,12 @@
+{
+  "name": "Battle Map",
+  "short_name": "Battle Map",
+  "description": "Paint a tabletop battle map square by square, add houses, towers and walls, and export a grid image.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#17181c",
+  "theme_color": "#17181c",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

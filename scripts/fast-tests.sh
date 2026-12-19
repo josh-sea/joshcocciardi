@@ -187,6 +187,10 @@ run "Test Face Bubbles" -- node apps/portfolio/test/face-bubbles.test.mjs
 # Plain modules, no install needed.
 run "Test Smash Run" -- node apps/portfolio/test/smash-run.test.mjs
 
+# Battle Map: painting, filling, shapes, saving and undo.
+# Plain modules, no install needed.
+run "Test Battle Map" -- node apps/portfolio/test/battle-map.test.mjs
+
 if [ "${#failed[@]}" -gt 0 ]; then
   printf "Failed: %s\n" "${failed[@]}"
   exit 1
