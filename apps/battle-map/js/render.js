@@ -9,6 +9,7 @@
  * frame, so they stay sharp at any zoom.
  */
 
+import { tokenTag } from './tokens.js';
 import { TERRAINS, bleedsOnto } from './terrain.js';
 import { drawOrder, wallThickness, handles, structureBounds } from './map.js';
 
@@ -537,10 +538,98 @@ export function drawRectPreview(ctx, view, x0, y0, x1, y1, color) {
   ctx.restore();
 }
 
+/* ---------- tokens ---------- */
+
+const RIMS = { hero: '#ffe08a', foe: '#2a0d0a', npc: '#f1efe8' };
+
+/* One token disc with its short tag, its top-left square at (t.x, t.y). */
+export function drawToken(ctx, view, t, { alpha = 1, selected = false } = {}) {
+  const d = t.size * view.s, r = d * 0.42;
+  const cx = view.ox + (t.x + t.size / 2) * view.s, cy = view.oy + (t.y + t.size / 2) * view.s;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = alpha;
+  ctx.beginPath(); ctx.arc(cx + r * 0.06, cy + r * 0.14, r * 1.06, 0, 7);
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
+  if (selected) {
+    ctx.beginPath(); ctx.arc(cx, cy, r * 1.17, 0, 7);
+    ctx.fillStyle = '#ffd35c'; ctx.fill();
+  }
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7);
+  ctx.fillStyle = t.color; ctx.fill();
+  ctx.lineWidth = Math.max(1, r * 0.16); ctx.strokeStyle = RIMS[t.side];
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.92, 0, 7); ctx.stroke();
+  const tag = tokenTag(t);
+  ctx.font = `700 ${r * (tag.length > 1 ? 0.88 : 1.1)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = r * 0.16; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+  ctx.strokeText(tag, cx, cy + r * 0.05);
+  ctx.fillStyle = '#fff'; ctx.fillText(tag, cx, cy + r * 0.05);
+  ctx.restore();
+}
+
+/* Shade every square a token can get to with its speed. A big token's
+ * whole footprint is shaded. */
+export function drawReach(ctx, view, r, token) {
+  const seen = new Set();
+  for (let i = 0; i < r.feet.length; i++) {
+    if (r.feet[i] > token.speed || r.hazard[i]) continue;
+    const x = i % r.w, y = (i - x) / r.w;
+    for (let b = 0; b < token.size; b++) for (let a = 0; a < token.size; a++) seen.add((y + b) * r.w + x + a);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.beginPath();
+  for (const i of seen) {
+    const x = i % r.w, y = (i - x) / r.w;
+    const ax = Math.round(view.ox + x * view.s), ay = Math.round(view.oy + y * view.s);
+    ctx.rect(ax, ay, Math.round(view.ox + (x + 1) * view.s) - ax, Math.round(view.oy + (y + 1) * view.s) - ay);
+  }
+  ctx.fillStyle = 'rgba(110,190,255,0.38)'; ctx.fill();
+  ctx.restore();
+}
+
+/* A line through the squares, gold up to speed and red past it. Without a
+ * speed it is all gold. Points are {x, y, feet} of the token's corner. */
+export function drawRoute(ctx, view, points, size, speed = Infinity) {
+  const X = (p) => view.ox + (p.x + size / 2) * view.s, Y = (p) => view.oy + (p.y + size / 2) * view.s;
+  const w = Math.max(3, Math.min(view.s * 0.12, 12));
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  const trace = () => { ctx.beginPath(); points.forEach((p, i) => (i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p)))); };
+  trace(); ctx.lineWidth = w * 1.8; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.stroke();
+  ctx.lineWidth = w;
+  for (let i = 1; i < points.length; i++) {
+    ctx.strokeStyle = points[i].feet > speed ? '#ff6a52' : '#ffd35c';
+    ctx.beginPath(); ctx.moveTo(X(points[i - 1]), Y(points[i - 1])); ctx.lineTo(X(points[i]), Y(points[i])); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* A readout above a square, kept on screen and clear of a fingertip. px is
+ * device pixels per CSS pixel. */
+export function drawReadout(ctx, view, x, y, size, text, px, warn = false) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const fs = 14 * px, pad = 9 * px, h = 28 * px, W = ctx.canvas.width;
+  ctx.font = `700 ${fs}px system-ui, sans-serif`;
+  const w = ctx.measureText(text).width + pad * 2;
+  const cx = Math.max(w / 2 + 4 * px, Math.min(W - w / 2 - 4 * px, view.ox + (x + size / 2) * view.s));
+  let top = view.oy + y * view.s - h - 30 * px;
+  if (top < 4 * px) top = view.oy + (y + size) * view.s + 30 * px;
+  ctx.beginPath(); ctx.roundRect(cx - w / 2, top, w, h, h / 2);
+  ctx.fillStyle = 'rgba(20,21,24,0.94)'; ctx.fill();
+  ctx.lineWidth = 1.5 * px; ctx.strokeStyle = warn ? '#ff6a52' : '#ffd35c'; ctx.stroke();
+  ctx.fillStyle = warn ? '#ff9c8a' : '#ffe9b0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, cx, top + h / 2 + px);
+  ctx.restore();
+}
+
 /* ---------- export ---------- */
 
 /* Render the whole map into a fresh canvas at px pixels per square. */
-export function renderMapImage(m, px, { grid = true, labels = true } = {}) {
+export function renderMapImage(m, px, { grid = true, labels = true, tokens = false } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = m.w * px;
   canvas.height = m.h * px;
@@ -549,6 +638,7 @@ export function renderMapImage(m, px, { grid = true, labels = true } = {}) {
   const view = { s: px, ox: 0, oy: 0 };
   if (grid) drawGrid(ctx, m, view, Math.max(1, Math.round(px / 50)), 'rgba(0,0,0,0.32)');
   drawStructures(ctx, view, m.structures, { labels });
+  if (tokens) for (const t of m.tokens) drawToken(ctx, view, t);
   return canvas;
 }
 

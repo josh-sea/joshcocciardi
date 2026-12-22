@@ -2,6 +2,7 @@
 
 import { TERRAINS, TERRAIN_BY_KEY } from './terrain.js';
 import * as M from './map.js';
+import * as K from './tokens.js';
 import * as R from './render.js';
 import * as P from './prompt.js';
 
@@ -23,6 +24,7 @@ const ICONS = {
   wall: '<path d="M2 9h20v7H2z"/><path d="M7 9v7M12 9v7M17 9v7M2 12.5h20"/>',
   label: '<path d="M4 7V5h16v2M9 19h6M12 5v14"/>',
   select: '<path d="M5 3l14 7-6 2-2 6z"/>',
+  token: '<circle cx="12" cy="8" r="4.5"/><path d="M4 21c.6-4.6 3.8-7 8-7s7.4 2.4 8 7z"/>',
 };
 
 const TOOLS = [
@@ -34,6 +36,7 @@ const TOOLS = [
   { id: 'wall', name: 'Wall', key: 'w' },
   { id: 'label', name: 'Label', key: 'l' },
   { id: 'select', name: 'Select', key: 'v' },
+  { id: 'token', name: 'Token', key: 'k' },
   { id: 'pan', name: 'Move', key: 'm' },
 ];
 const TERRAIN_TOOLS = new Set(['brush', 'fill', 'rect']);
@@ -53,12 +56,16 @@ let dpr = 1;
 
 const prefs = Object.assign({
   tool: 'brush', terrain: TERRAIN_BY_KEY.forest, size: 1, grid: true,
-  materials: { building: 'wood', tower: 'stone', wall: 'stone' }, wallTowers: true, exportPx: 70, exportGrid: true,
+  materials: { building: 'wood', tower: 'stone', wall: 'stone' }, wallTowers: true, exportPx: 70, exportGrid: true, exportTokens: false,
   render: { style: 'topdown', time: 'day', season: 'summer', quality: 'fast', notes: '', grid: false },
 }, loadJSON(PREFS_KEY) || {});
 if (!M.validTerrain(prefs.terrain)) prefs.terrain = 0;
 
 let selectedId = null;
+let tokenId = null;    // the picked token
+let tokenReach = null; // where it can go, see tokens.js
+let addSide = null;    // which kind of token a tap places, if any
+let addSize = 1;
 const history = new M.History(80);
 let gesture = null;
 const pointers = new Map();
@@ -79,6 +86,8 @@ function savePrefs() {
 function setMap(m, { fit = true, keepHistory = false } = {}) {
   map = m;
   selectedId = null;
+  pickToken(null);
+  addSide = map.tokens.length ? null : 'hero';
   if (!keepHistory) history.clear();
   rebuildWorld();
   if (fit) fitView();
@@ -166,11 +175,13 @@ function restore(snap) {
   }
   map = snap;
   if (selectedId != null && !M.findStructure(map, selectedId)) selectedId = null;
+  pickToken(K.findToken(map, tokenId) ? tokenId : null);
   if (sameSize) redrawCells(dirty); else { rebuildWorld(); fitView(); }
   updateTitle();
 }
 
 function commit(before) {
+  pickToken(tokenId);
   history.push(before);
   scheduleSave();
   updateButtons();
@@ -279,6 +290,86 @@ function draw() {
   }
   const sel = selectedId != null ? M.findStructure(map, selectedId) : null;
   if (sel) R.drawSelection(ctx, v, sel, 9 * dpr);
+  drawTokenLayer(v);
+}
+
+function drawTokenLayer(v) {
+  const g = gesture;
+  const drag = g && g.type === 'token' && g.moved ? g : null;
+  const active = tokenId != null ? K.findToken(map, tokenId) : null;
+  if (active && tokenReach) R.drawReach(ctx, v, tokenReach, active);
+  for (const t of map.tokens) R.drawToken(ctx, v, t, { selected: t.id === tokenId && !drag, alpha: drag && t.id === tokenId ? 0.4 : 1 });
+  if (drag && active) {
+    const { x, y } = drag.to;
+    const path = K.pathTo(tokenReach, x, y);
+    const free = K.canPlace(map, active.size, x, y, active.id);
+    if (path) R.drawRoute(ctx, v, path, active.size, active.speed);
+    R.drawToken(ctx, v, { ...active, x, y }, { selected: true, alpha: free ? 1 : 0.55 });
+    const m = moveInfo(active, x, y);
+    R.drawReadout(ctx, v, x, y, active.size, free ? m.text : 'Taken', dpr, m.over || !free);
+  }
+  if (g && g.type === 'measure' && g.moved) {
+    const pts = [{ ...g.a, feet: 0 }, { ...g.b, feet: 0 }];
+    const sq = K.squaresApart(g.a.x, g.a.y, g.b.x, g.b.y);
+    R.drawRoute(ctx, v, pts, 1);
+    R.drawReadout(ctx, v, g.b.x, g.b.y, 1, `${sq * K.FEET} ft · ${sq} ${sq === 1 ? 'square' : 'squares'}`, dpr);
+  }
+}
+
+/* ---------- tokens ---------- */
+
+function pickToken(id) {
+  tokenId = id;
+  const t = id != null ? K.findToken(map, id) : null;
+  tokenReach = t ? K.reach(map, t) : null;
+}
+
+/* How far a move is, for the readout and the toast. */
+function moveInfo(t, x, y) {
+  const path = K.pathTo(tokenReach, x, y);
+  if (!path) return { text: 'No clear path', over: true };
+  const feet = path[path.length - 1].feet;
+  const notes = K.pathNotes(map, path);
+  const over = feet > t.speed;
+  return { text: `${feet} ft${over ? ` of ${t.speed}` : ''}${notes.length ? ' · ' + notes.slice(0, 2).join(', ') : ''}`, over };
+}
+
+function moveTokenTo(t, x, y) {
+  if (x === t.x && y === t.y) return;
+  if (!K.canPlace(map, t.size, x, y, t.id)) { toast('That square is taken'); return; }
+  const info = moveInfo(t, x, y);
+  const before = snapshot();
+  t.x = x; t.y = y;
+  commit(before);
+  toast(`${t.name}: ${info.text}`);
+}
+
+/* The top-left square that centres a token on a tapped point. */
+const tokenSpot = (size, w) => K.clampToken(map, size, Math.floor(w.x - (size - 1) / 2), Math.floor(w.y - (size - 1) / 2));
+
+function placeToken(w) {
+  const spot = tokenSpot(addSize, w);
+  const before = snapshot();
+  const t = K.addToken(map, { side: addSide, size: addSize, ...spot });
+  if (!t) { toast(map.tokens.length >= K.MAX_TOKENS ? 'That is as many tokens as a map can hold' : 'That square is taken'); return; }
+  commit(before);
+  toast(`${t.name} added`);
+}
+
+function editToken(fn) {
+  const t = K.findToken(map, tokenId);
+  if (!t) return;
+  const before = snapshot();
+  fn(t);
+  commit(before);
+  renderContext();
+  requestDraw();
+}
+
+function resizeToken(t, size) {
+  const at = K.clampToken(map, size, t.x, t.y);
+  if (size > Math.min(map.w, map.h) || !K.canPlace(map, size, at.x, at.y, t.id)) { toast('No room for that size here'); return; }
+  Object.assign(t, at, { size });
 }
 
 /* ---------- gestures ---------- */
@@ -377,6 +468,26 @@ function startTool(p) {
   const tool = prefs.tool;
   const base = { start: p, before: snapshot(), changed: false };
 
+  if (tool === 'token' || tool === 'select') {
+    // A near miss still picks a token up, unless a tap here means something else.
+    const idle = tool === 'token' && tokenId == null && !addSide;
+    const hit = K.tokenAt(map, w.x, w.y) || (idle ? K.tokenNear(map, w.x, w.y, 16 / view.scale) : null);
+    if (hit) {
+      if (tool === 'select') { selectedId = null; setTool('token'); }
+      const was = tokenId;
+      if (was !== hit.id) { pickToken(hit.id); renderContext(); }
+      gesture = { ...base, type: 'token', dx: w.x - hit.x, dy: w.y - hit.y, to: { x: hit.x, y: hit.y }, again: was === hit.id, moved: false };
+      requestDraw();
+      return;
+    }
+    if (tool === 'token') {
+      const a = cellAt(wc);
+      a.x = Math.min(a.x, map.w - 1); a.y = Math.min(a.y, map.h - 1);
+      gesture = { ...base, type: 'measure', w, a, b: a, moved: false };
+      return;
+    }
+  }
+
   if (tool === 'brush') {
     const c = cellAt(w);
     gesture = { ...base, type: 'brush', last: c };
@@ -418,6 +529,19 @@ function moveTool(p) {
     const dirty = M.paintLine(map, g.last.x, g.last.y, c.x, c.y, prefs.size, prefs.terrain);
     g.last = c;
     if (dirty) { g.changed = true; redrawCells(dirty); requestDraw(); }
+  } else if (g.type === 'token') {
+    if (!g.moved && isTap(g, p)) return;
+    const t = K.findToken(map, tokenId);
+    if (!t) return;
+    g.moved = true;
+    g.to = K.clampToken(map, t.size, Math.round(w.x - g.dx), Math.round(w.y - g.dy));
+    requestDraw();
+  } else if (g.type === 'measure') {
+    if (!g.moved && isTap(g, p)) return;
+    g.moved = true;
+    const c = cellAt(w);
+    g.b = { x: Math.max(0, Math.min(map.w - 1, c.x)), y: Math.max(0, Math.min(map.h - 1, c.y)) };
+    requestDraw();
   } else if (g.type === 'rect') {
     g.b = cellAt(w);
     requestDraw();
@@ -461,6 +585,17 @@ function endTool(p) {
 
   if (g.type === 'brush') {
     if (g.changed) commit(g.before);
+  } else if (g.type === 'token') {
+    const t = K.findToken(map, tokenId);
+    if (t && g.moved) moveTokenTo(t, g.to.x, g.to.y);
+    else if (g.again) { pickToken(null); renderContext(); } // tapping it again lets go
+  } else if (g.type === 'measure') {
+    const inside = g.w.x >= 0 && g.w.y >= 0 && g.w.x < map.w && g.w.y < map.h;
+    if (!g.moved && inside) {
+      const t = K.findToken(map, tokenId);
+      if (t) { const s = tokenSpot(t.size, g.w); moveTokenTo(t, s.x, s.y); }
+      else if (addSide) placeToken(g.w);
+    }
   } else if (g.type === 'tap' && isTap(g, p)) {
     if (prefs.tool === 'fill') {
       const c = cellAt(g.w);
@@ -512,6 +647,7 @@ function setTool(id) {
   prefs.tool = id;
   savePrefs();
   if (!SHAPE_TOOLS.has(id)) selectedId = null;
+  if (id !== 'token') pickToken(null);
   canvas.className = id === 'pan' ? 'pan' : TERRAIN_TOOLS.has(id) ? 'paint' : '';
   renderTools();
   renderContext();
@@ -557,8 +693,19 @@ function renderContext() {
   const tool = prefs.tool;
   const sel = selectedId != null ? M.findStructure(map, selectedId) : null;
   let html = '';
+  const token = tool === 'token' && tokenId != null ? K.findToken(map, tokenId) : null;
 
-  if (sel && SHAPE_TOOLS.has(tool)) {
+  if (token) {
+    html += `<input class="label-input" id="tokenName" maxlength="40" placeholder="Name" aria-label="Token name" value="${esc(token.name)}" enterkeyhint="done">`;
+    html += `<button class="chip round" data-token="color" title="Change color" aria-label="Change color"><span class="dot token-dot" style="background:${token.color}"></span></button>`;
+    html += `<span class="stepper"><button data-token="slower" aria-label="Slower">−</button><b>${token.speed} ft</b><button data-token="faster" aria-label="Faster">+</button></span>`;
+    html += sizeChips(token.size, 'data-tokensize');
+    html += '<button class="chip" data-token="copy">Copy</button><button class="chip danger" data-token="delete">Delete</button><button class="chip" data-token="done">Done</button>';
+  } else if (tool === 'token') {
+    html += K.SIDES.map((s) => `<button class="chip${addSide === s ? ' on' : ''}" data-addside="${s}" aria-pressed="${addSide === s}">+ ${K.SIDE_NAMES[s]}</button>`).join('');
+    if (addSide) html += '<span class="sep"></span>' + sizeChips(addSize, 'data-addsize');
+    html += `<span class="hint">${addSide ? 'Tap the map to place.' : 'Tap a token to pick it up.'} Drag open ground to measure.</span>`;
+  } else if (sel && SHAPE_TOOLS.has(tool)) {
     const placeholder = sel.kind === 'wall' ? 'Wall name (optional)' : sel.kind === 'label' ? 'Label text' : 'Name it';
     html += `<input class="label-input" id="labelInput" maxlength="40" placeholder="${placeholder}" value="${esc(sel.label || '')}" enterkeyhint="done">`;
     html += materialChips(sel.kind, sel.material, 'data-selmat');
@@ -582,6 +729,7 @@ function renderContext() {
   }
   el.innerHTML = html;
 
+  if ($('tokenName')) setupTokenName($('tokenName'));
   const input = $('labelInput');
   if (input) {
     let before = null;
@@ -604,6 +752,54 @@ function renderContext() {
   }
 }
 
+function sizeChips(current, attr) {
+  return [1, 2, 3, 4].map((n) => `<button class="chip${current === n ? ' on' : ''}" ${attr}="${n}" title="${n} by ${n} squares">${n}×${n}</button>`).join('');
+}
+
+/* Rename as you type, with one undo step per edit. */
+function setupTokenName(input) {
+  let before = null;
+  const id = tokenId;
+  input.addEventListener('focus', () => { before = snapshot(); });
+  input.addEventListener('input', () => {
+    const t = K.findToken(map, id);
+    if (t) { t.name = input.value; requestDraw(); }
+  });
+  input.addEventListener('change', () => {
+    const t = K.findToken(map, id);
+    if (!t || !before) return;
+    if (!t.name.trim()) { t.name = K.SIDE_NAMES[t.side]; input.value = t.name; }
+    const old = K.findToken(before, id);
+    if (!old || old.name !== t.name) commit(before);
+    before = snapshot();
+    requestDraw();
+  });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+}
+
+function onTokenAction(act) {
+  if (act === 'done') { pickToken(null); renderContext(); requestDraw(); }
+  else if (act === 'delete') deleteToken();
+  else if (act === 'color') editToken((t) => { t.color = K.TOKEN_COLORS[(K.TOKEN_COLORS.indexOf(t.color) + 1) % K.TOKEN_COLORS.length]; });
+  else if (act === 'slower') editToken((t) => { t.speed = Math.max(0, t.speed - 5); });
+  else if (act === 'faster') editToken((t) => { t.speed = Math.min(K.MAX_SPEED, t.speed + 5); });
+  else if (act === 'copy') {
+    const before = snapshot();
+    const t = K.copyToken(map, tokenId);
+    if (!t) { toast('No room for another'); return; }
+    commit(before);
+    toast(`${t.name} added`);
+    requestDraw();
+  }
+}
+
+function deleteToken() {
+  const before = snapshot();
+  if (K.removeToken(map, tokenId)) { tokenId = null; commit(before); }
+  renderContext();
+  requestDraw();
+}
+
 function focusLabel() {
   const input = $('labelInput');
   if (input) { input.focus(); input.select(); }
@@ -613,7 +809,11 @@ function onContextClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
-  if (d.terrain != null) {
+  if (d.token) onTokenAction(d.token);
+  else if (d.tokensize) editToken((t) => resizeToken(t, +d.tokensize));
+  else if (d.addside) { addSide = addSide === d.addside ? null : d.addside; renderContext(); }
+  else if (d.addsize) { addSize = +d.addsize; renderContext(); }
+  else if (d.terrain != null) {
     prefs.terrain = +d.terrain;
     savePrefs();
     renderContext();
@@ -723,6 +923,17 @@ function setupMenu() {
       alert('That file is not a Battle Map file.');
     }
   });
+  $('clearTokensBtn').addEventListener('click', () => {
+    if (!map.tokens.length) { toast('No tokens to remove'); return; }
+    if (!confirm('Remove every token?')) return;
+    const before = snapshot();
+    map.tokens = [];
+    tokenId = null;
+    commit(before);
+    renderContext();
+    requestDraw();
+    $('menu').close();
+  });
   $('clearShapesBtn').addEventListener('click', () => {
     if (!map.structures.length) { toast('No shapes to remove'); return; }
     if (!confirm('Remove every house, tower, wall and label?')) return;
@@ -759,6 +970,8 @@ function renderExportChips() {
 function setupExport() {
   $('exportBtn').addEventListener('click', () => {
     $('exportGrid').checked = prefs.exportGrid;
+    $('exportTokens').checked = prefs.exportTokens;
+    $('exportTokensWrap').hidden = !map.tokens.length;
     renderExportChips();
     $('exportDlg').showModal();
   });
@@ -770,13 +983,14 @@ function setupExport() {
     renderExportChips();
   });
   $('exportGrid').addEventListener('change', () => { prefs.exportGrid = $('exportGrid').checked; savePrefs(); });
+  $('exportTokens').addEventListener('change', () => { prefs.exportTokens = $('exportTokens').checked; savePrefs(); });
   $('doExport').addEventListener('click', async () => {
     const btn = $('doExport');
     btn.disabled = true;
     btn.textContent = 'Drawing…';
     await new Promise((r) => setTimeout(r, 30));
     try {
-      const c = R.renderMapImage(map, prefs.exportPx, { grid: prefs.exportGrid });
+      const c = R.renderMapImage(map, prefs.exportPx, { grid: prefs.exportGrid, tokens: prefs.exportTokens });
       const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
       if (!blob) throw new Error('Could not make the image');
       const name = `${slug(map.name)}-${map.w}x${map.h}-${prefs.exportPx}px.png`;
@@ -939,7 +1153,8 @@ function onKey(e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === ' ') { spaceDown = true; canvas.classList.add('pan'); e.preventDefault(); return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId != null) { e.preventDefault(); deleteSelected(); return; }
-  if (e.key === 'Escape') { selectedId = null; renderContext(); requestDraw(); return; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && tokenId != null) { e.preventDefault(); deleteToken(); return; }
+  if (e.key === 'Escape') { selectedId = null; pickToken(null); renderContext(); requestDraw(); return; }
   if (k === 'g') { toggleGrid(); return; }
   if (k === '0') { fitView(); return; }
   if (k === '=' || k === '+') { zoomCenter(1.25); return; }

@@ -3,7 +3,8 @@
  * Run: node apps/portfolio/test/battle-map.test.mjs
  */
 import * as M from '../../battle-map/js/map.js';
-import { TERRAINS, TERRAIN_BY_KEY, bleedsOnto } from '../../battle-map/js/terrain.js';
+import * as K from '../../battle-map/js/tokens.js';
+import { TERRAINS, TERRAIN_BY_KEY, MOVEMENT, bleedsOnto } from '../../battle-map/js/terrain.js';
 import * as P from '../../battle-map/js/prompt.js';
 
 let failures = 0, passes = 0;
@@ -229,6 +230,107 @@ console.log('\nrender prompt');
   ok('aerial prompt asks for a bird\'s-eye view', /bird's-eye/.test(aerial) && /far side/.test(aerial));
   ok('defaults are day and summer', aerial.includes('midday') && aerial.includes('summer'));
   ok('long notes are cut', !P.buildPrompt(m, { notes: 'x'.repeat(1000) }).includes('x'.repeat(301)));
+}
+
+console.log('\ntokens');
+{
+  const m = M.createMap(10, 10);
+  const a = K.addToken(m, { side: 'hero', x: 1, y: 1 });
+  const b = K.addToken(m, { side: 'hero', x: 2, y: 1 });
+  const f = K.addToken(m, { side: 'foe', x: 5, y: 5, size: 2 });
+  ok('names count up by side', a.name === 'Hero 1' && b.name === 'Hero 2' && f.name === 'Foe A', [a.name, b.name, f.name]);
+  ok('heroes get different colours', a.color !== b.color);
+  ok('no two tokens share a square', K.addToken(m, { side: 'npc', x: 6, y: 6 }) === null && !K.canPlace(m, 2, 4, 4) && K.canPlace(m, 2, 3, 3));
+  ok('a token does not block itself', K.canPlace(m, 2, 6, 5, f.id));
+  ok('no token hangs off the map', !K.canPlace(m, 2, 9, 0) && K.clampToken(m, 2, 9, -3).x === 8);
+  ok('a big token is found on any of its squares', K.tokenAt(m, 6.9, 6.1) === f && K.tokenAt(m, 7.1, 6) === null);
+  ok('a near miss finds the closest token', K.tokenNear(m, 3.2, 1.5, 0.5) === b && K.tokenNear(m, 3.8, 1.5, 0.5) === null && K.tokenNear(m, 1.5, 1.5, 0.5) === a);
+  f.name = 'Goblin A';
+  const g = K.copyToken(m, f.id);
+  ok('a copy takes the next letter and an open spot', g.name === 'Goblin B' && g.size === 2 && K.canPlace(m, 2, g.x, g.y, g.id), g);
+  a.name = 'Vex';
+  ok('copying a plain name numbers it', K.copyToken(m, a.id).name === 'Vex 1');
+  ok('tags', ['Goblin B', 'Hero 12', 'Mira Vale', 'Vex', '', 'x'].map((name) => K.tokenTag({ name })).join() === 'B,12,MV,Ve,?,X');
+  ok('letters run past Z', K.letters(0) === 'A' && K.letters(25) === 'Z' && K.letters(26) === 'AA' && K.letters(52) === 'BA');
+
+  const back = M.deserialize(JSON.parse(JSON.stringify(M.serialize(m))));
+  ok('tokens survive saving', back.tokens.length === m.tokens.length && back.tokens[2].name === 'Goblin A' && back.tokens[2].size === 2);
+  ok('ids stay unique after loading', new Set(back.tokens.map((t) => t.id)).size === back.tokens.length);
+  const old = M.serialize(m); delete old.tokens;
+  ok('maps saved before tokens still open', M.deserialize(old).tokens.length === 0);
+  const junk = M.deserialize({ ...old, tokens: [null, 5, { side: 'dragon' }, { side: 'foe', x: 99, y: -4, size: 50, speed: 'x', color: 'red;}' }, { side: 'foe', x: 9, y: 0 }] });
+  ok('junk tokens are cleaned or dropped', junk.tokens.length === 1 && junk.tokens[0].x === 6 && junk.tokens[0].size === 4 && junk.tokens[0].speed === 30 && K.TOKEN_COLORS.includes(junk.tokens[0].color), junk.tokens);
+  const c = M.cloneMap(m); c.tokens[0].x = 9;
+  ok('undo snapshots do not share tokens', m.tokens[0].x === 1);
+  ok('removing', K.removeToken(m, b.id) && !K.findToken(m, b.id) && !K.removeToken(m, b.id));
+}
+
+console.log('\nmoving');
+{
+  const go = (m, t, x, y) => { const p = K.pathTo(K.reach(m, t), x, y); return p && p.at(-1).feet; };
+  const m = M.createMap(12, 12);
+  const t = K.addToken(m, { side: 'hero', x: 1, y: 5 });
+  ok('5 feet a square', go(m, t, 7, 5) === 30);
+  ok('diagonals cost the same', go(m, t, 6, 10) === 25 && K.feetApart(1, 5, 6, 10) === 25);
+  ok('movement terrains all exist', Object.keys(MOVEMENT).every((k) => k in T));
+
+  M.fillRect(m, 4, 0, 4, 11, T.shallow);
+  ok('wading costs double', go(m, t, 5, 5) === 25);
+  ok('and says why', K.pathNotes(m, K.pathTo(K.reach(m, t), 5, 5)).join() === 'wading');
+  M.setCell(m, 4, 7, T.wood);
+  ok('a bridge is worth the walk', go(m, t, 7, 7) === 30 && K.pathTo(K.reach(m, t), 7, 7).some((p) => p.x === 4 && p.y === 7));
+
+  const l = M.createMap(12, 12);
+  const lt = K.addToken(l, { side: 'hero', x: 1, y: 5 });
+  M.fillRect(l, 4, 0, 4, 10, T.lava);
+  const lr = K.reach(l, lt);
+  ok('goes around lava even when it is far', K.pathTo(lr, 5, 5).some((p) => p.y === 11) && !lr.hazard[5 * 12 + 5]);
+  M.setCell(l, 4, 11, T.lava);
+  const lr2 = K.reach(l, lt);
+  ok('crosses lava only when it must, and flags it', K.pathTo(lr2, 5, 5).at(-1).feet === 25 && lr2.hazard[5 * 12 + 5] === 1);
+
+  const w = M.createMap(12, 12);
+  const wt = K.addToken(w, { side: 'hero', x: 1, y: 5 });
+  M.addStructure(w, M.makeStructure('wall', { x1: 3, y1: 0, x2: 3, y2: 8 }));
+  ok('walls are walked around', go(w, wt, 3, 5) === 35, go(w, wt, 3, 5));
+  M.addStructure(w, M.makeStructure('wall', { x1: 3, y1: 8, x2: 3, y2: 12 }));
+  ok('a sealed wall leaves no path', go(w, wt, 3, 5) === null && K.pathTo(K.reach(w, wt), -1, 0) === null);
+  const dg = M.createMap(8, 8);
+  const dt = K.addToken(dg, { side: 'hero', x: 7, y: 0 });
+  M.addStructure(dg, M.makeStructure('wall', { x1: 0, y1: 0, x2: 8, y2: 8 }));
+  ok('diagonal walls hold', go(dg, dt, 0, 7) === null && go(dg, dt, 7, 5) === 25);
+
+  const h = M.createMap(12, 12);
+  const ht = K.addToken(h, { side: 'hero', x: 1, y: 5 });
+  M.addStructure(h, M.makeStructure('building', { x: 3, y: 0, w: 3, h: 11 }));
+  M.fillRect(h, 3, 0, 5, 10, T.swamp);
+  ok('you can walk into a house, on its floor', go(h, ht, 4, 5) === 15);
+  ok('but not through it', K.pathTo(K.reach(h, ht), 6, 5).every((p) => p.x < 3 || p.x > 5 || p.y > 10));
+  ht.x = 4;
+  ok('and you can walk out again', go(h, ht, 8, 5) === 20);
+
+  const e = M.createMap(9, 4);
+  const et = K.addToken(e, { side: 'hero', x: 0, y: 0 });
+  for (let y = 0; y < 4; y++) K.addToken(e, { side: 'npc', x: 3, y });
+  ok('friends can be passed', go(e, et, 5, 0) === 25);
+  for (let y = 0; y < 4; y++) K.addToken(e, { side: 'foe', x: 6, y });
+  ok('foes cannot', go(e, et, 8, 0) === null);
+
+  const g = M.createMap(12, 12);
+  const big = K.addToken(g, { side: 'foe', x: 0, y: 5, size: 2 });
+  M.addStructure(g, M.makeStructure('wall', { x1: 4, y1: 0, x2: 4, y2: 5 }));
+  M.addStructure(g, M.makeStructure('wall', { x1: 4, y1: 6, x2: 4, y2: 12 }));
+  const small = { ...big, id: 99, size: 1 };
+  ok('a one square gap lets a small token through, not a big one', go(g, small, 8, 5) === 40 && go(g, big, 8, 5) === null);
+  ok('a big token stops at the map edge', go(g, big, 11, 5) === null);
+
+  const huge = M.createMap(100, 100);
+  for (let i = 0; i < 60; i++) M.addStructure(huge, M.makeStructure('wall', { x1: i + 1, y1: (i * 7) % 90, x2: i + 1, y2: (i * 7) % 90 + 9 }));
+  const t0 = performance.now();
+  K.reach(huge, K.addToken(huge, { side: 'hero', x: 0, y: 0 }));
+  const ms = performance.now() - t0;
+  ok('quick on the biggest map', ms < 400, ms);
+  console.log(`       (${Math.round(ms)} ms)`);
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

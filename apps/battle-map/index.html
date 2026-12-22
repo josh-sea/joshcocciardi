@@ -99,6 +99,7 @@
         <button type="button" id="saveFileBtn" class="pill ghost">Save map file</button>
         <button type="button" id="openFileBtn" class="pill ghost">Open map file</button>
         <button type="button" id="clearShapesBtn" class="pill ghost danger">Remove all shapes</button>
+        <button type="button" id="clearTokensBtn" class="pill ghost danger">Remove all tokens</button>
       </div>
       <p class="note">Your map saves itself on this device as you go. A map file lets you keep a copy or move it to another device.</p>
     </section>
@@ -109,6 +110,8 @@
         <li>One finger paints. Two fingers move and zoom. The hand tool moves with one finger.</li>
         <li>Pick <b>Select</b> to rename, restyle, move, resize or delete a shape.</li>
         <li>Walls snap to grid corners. Turn on <b>Towers</b> to cap each end, and chain walls from tower to tower.</li>
+        <li><b>Token</b> places heroes, foes and NPCs. Drag one, or tap it and then tap a square. The blue squares are how far it can go, and mud, forest and water cost double.</li>
+        <li>With <b>Token</b> on, drag from open ground to measure a distance.</li>
         <li>On a computer: scroll to zoom, hold space or right-drag to move, Ctrl+Z to undo.</li>
       </ul>
     </section>
@@ -126,6 +129,7 @@
     <p class="note">Pixels per square. Roll20 likes 70, Foundry and Owlbear Rodeo like 100 or more.</p>
     <div class="chips" id="pxChips"></div>
     <label class="check"><input type="checkbox" id="exportGrid" checked> Draw the grid</label>
+    <label class="check" id="exportTokensWrap"><input type="checkbox" id="exportTokens"> Draw the tokens</label>
     <p class="note" id="exportInfo"></p>
     <button type="button" id="doExport" class="pill wide">Save image</button>
   </form>

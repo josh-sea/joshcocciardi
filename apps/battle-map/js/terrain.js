@@ -36,3 +36,20 @@ export function bleedsOnto(a, b) {
   if (!ta || !tb || ta.bleed == null || tb.bleed == null) return false;
   return ta.bleed > tb.bleed;
 }
+
+/* Moving over terrain, for tokens. cost is the multiplier per square (2 is
+ * difficult terrain), note says why, and hazard marks squares a route should
+ * go around whenever it can. Anything not listed is easy going. */
+export const MOVEMENT = {
+  forest:   { cost: 2, note: 'undergrowth' },
+  mud:      { cost: 2, note: 'mud' },
+  hill:     { cost: 2, note: 'steep ground' },
+  mountain: { cost: 2, note: 'climbing' },
+  swamp:    { cost: 2, note: 'swamp' },
+  shallow:  { cost: 2, note: 'wading' },
+  deep:     { cost: 2, note: 'swimming' },
+  snow:     { cost: 2, note: 'snow' },
+  lava:     { cost: 2, note: 'lava', hazard: true },
+};
+const EASY = { cost: 1, note: '' };
+export const movementFor = (id) => (TERRAINS[id] && MOVEMENT[TERRAINS[id].key]) || EASY;
