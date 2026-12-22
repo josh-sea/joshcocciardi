@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Cellar</title>
+  <meta name="description" content="Photograph a bottle, rate it, and find out what you like." />
+  <meta name="theme-color" content="#1d3a2f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="Cellar" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Young+Serif&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <header id="top">
+    <a class="brand" href="#/">Cellar</a>
+    <nav id="nav" aria-label="Main" hidden>
+      <a href="#/" data-tab="cellar">Wines</a>
+      <a href="#/add" data-tab="add" class="nav-add">Add a bottle</a>
+      <a href="#/taste" data-tab="taste">My taste</a>
+    </nav>
+    <button id="out" class="link" hidden>Sign out</button>
+  </header>
+  <main id="view"><p class="quiet center">Opening the cellar…</p></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <input id="camera" type="file" accept="image/*" capture="environment" hidden />
+  <input id="library" type="file" accept="image/*" multiple hidden />
+  <script type="module" src="js/app.js"></script>
+  <noscript>Cellar needs JavaScript.</noscript>
+</body>
+</html>

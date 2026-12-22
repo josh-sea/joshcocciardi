@@ -191,6 +191,10 @@ run "Test Smash Run" -- node apps/portfolio/test/smash-run.test.mjs
 # Plain modules, no install needed.
 run "Test Battle Map" -- node apps/portfolio/test/battle-map.test.mjs
 
+# Cellar: the wine record, stock and prices, spotting a wine you already
+# have, and the taste maths. Plain modules, no install needed.
+run "Test Cellar" -- node apps/portfolio/test/cellar.test.mjs
+
 if [ "${#failed[@]}" -gt 0 ]; then
   printf "Failed: %s\n" "${failed[@]}"
   exit 1

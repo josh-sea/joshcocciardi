@@ -18,3 +18,4 @@ face-bubbles
 smash-run
 caroling
 battle-map
+cellar

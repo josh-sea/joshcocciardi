@@ -1,0 +1,13 @@
+{
+  "name": "Cellar",
+  "short_name": "Cellar",
+  "description": "Photograph a bottle, rate it, and find out what you like.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f0",
+  "theme_color": "#1d3a2f",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -126,6 +126,10 @@
           "destination": "/projects/battle-map/index.html"
         },
         {
+          "source": "/projects/cellar/**",
+          "destination": "/projects/cellar/index.html"
+        },
+        {
           "source": "!/projects/**",
           "destination": "/index.html"
         }
@@ -359,6 +363,15 @@
           ]
         },
         {
+          "source": "/projects/cellar/**/*.@(js|css)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
           "source": "/projects/tophat-spears/**/*.@(js|css)",
           "headers": [
             {
@@ -471,6 +484,11 @@
         {
           "source": "/battlemap",
           "destination": "/projects/battle-map/",
+          "type": 301
+        },
+        {
+          "source": "/cellar",
+          "destination": "/projects/cellar/",
           "type": 301
         },
         {
