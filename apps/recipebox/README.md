@@ -110,8 +110,13 @@ to a different model later (e.g. Claude for handwriting), swap its internals.
 
 **One-time setup**: in the Firebase console, open **AI Logic** (Build section)
 and enable the **Gemini Developer API** backend. Until then, imports fail with
-a toast pointing at this step. Optional hardening: enable App Check to keep
-other sites from borrowing the endpoint.
+a toast pointing at this step.
+
+Google also requires a **Firebase App Check** token on every AI request.
+`js/store.js` sends one using the public reCAPTCHA Enterprise site key that
+Cellar uses (see `apps/cellar/README.md`). That key's domain list must include
+every address the app is opened at, `gramandpops.com` as well as
+`joshcocciardi.com`.
 
 ## Deploying
 
