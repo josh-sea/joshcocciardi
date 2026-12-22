@@ -88,11 +88,21 @@
       <span id="camp-when" class="muted"></span>
       <span class="spacer"></span>
       <span id="camp-code" class="code" title="Join code"></span>
+      <button id="btn-maps" class="ghost" hidden title="Maps">🗺️</button>
       <button id="btn-settings" class="ghost owner-only" hidden title="Settings">⚙️</button>
     </header>
     <div id="combat" class="combat" hidden></div>
     <div class="table">
       <div class="story">
+        <section id="mapbox" class="mapbox" hidden aria-label="Battle map">
+          <canvas id="map-canvas"></canvas>
+          <div class="map-tools">
+            <button type="button" id="map-me" title="Find my token">🎯</button>
+            <button type="button" id="map-fit" title="See the whole map">⤢</button>
+            <button type="button" id="map-size" title="Bigger or smaller">↕</button>
+          </div>
+          <p id="map-note" class="map-note" role="status"></p>
+        </section>
         <div id="log" class="log" aria-live="polite"></div>
         <div id="live" class="live" hidden><div class="live-who"></div><div class="live-text"></div></div>
         <div id="lobby" class="lobby card" hidden></div>
@@ -128,6 +138,20 @@
       <label>Tone <input id="set-tone" maxlength="200"></label>
       <div class="row"><button value="cancel" class="ghost">Cancel</button><button id="btn-save-settings" value="save" class="primary">Save</button></div>
     </form>
+  </dialog>
+
+  <dialog id="dlg-maps">
+    <div class="stack">
+      <h2>Maps</h2>
+      <p class="muted">A map drawn in <a href="../battle-map/" target="_blank" rel="noopener">Battle Map</a> goes on the table for everyone. The DM knows its ground, its named places and where each token stands. A map belongs to the place the party is in when you add it, and comes back out when they return.</p>
+      <ul id="map-list" class="list"></ul>
+      <div class="row">
+        <button type="button" id="map-add-current" class="primary">Add the map open in Battle Map</button>
+        <label class="filebtn ghost">Add a file<input type="file" id="map-file" accept=".json,application/json"></label>
+      </div>
+      <p id="map-error" class="error"></p>
+      <div class="row"><button type="button" id="map-hide" class="ghost">Put the map away</button><button type="button" id="map-close" class="ghost">Close</button></div>
+    </div>
   </dialog>
 
 </main>

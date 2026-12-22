@@ -21,6 +21,7 @@ const SRD = require('./srd');
 const dice = require('./dice');
 const R = require('./rules');
 const W = require('./wiki');
+const B = require('./board');
 const { hashOf } = require('./ledger');
 
 class ToolError extends Error {}
@@ -136,10 +137,27 @@ const TOOL_DEFS = [
           monster: enumOf(Object.keys(SRD.MONSTERS), 'Bestiary key.'),
           name: nullable(str('A name for this one (e.g. "Snaggletooth"), or null for a numbered default.')),
           count: int('How many.', 1, 8),
+          square: nullable(str('With a map on the table: the square the first one appears at (e.g. "M7"); the rest stand beside it. Null puts them about 30 ft from the party.')),
         }),
       },
       reason,
     }),
+  },
+  {
+    name: 'move_token',
+    description: 'With a map on the table: a creature moves on its own legs. Give a square to go exactly there, or toward a creature or named place to get as near as within_feet (or as near as its movement allows). The engine finds the way round walls and water, charges difficult terrain double, holds creatures to their speed in a fight, and returns where they stand and how far everyone is. In a fight only the creature whose turn it is moves.',
+    input_schema: obj({
+      actor: str('Id or name of the creature moving.'),
+      square: nullable(str('Exact square to reach, e.g. "F12", or null.')),
+      toward: nullable(str('Creature id or name, or the name of a place on the map, or null.')),
+      within_feet: nullable(int('With toward: how near to get. 5 is next to them; use a weapon’s range to shoot from a distance. Null means 5.', 0, 600)),
+      dash: { type: 'boolean', description: 'In a fight: spend the action to double movement this turn.' },
+    }),
+  },
+  {
+    name: 'place_token',
+    description: 'With a map on the table: put a creature on a square without it walking there: shoved, teleported, dropped through a trapdoor, let through a gate. Not for ordinary movement; use move_token for that.',
+    input_schema: obj({ actor: str('Id or name.'), square: str('Square, e.g. "F12".'), reason }),
   },
   {
     name: 'next_turn',
@@ -226,10 +244,12 @@ const TOOL_NAMES = TOOL_DEFS.map((t) => t.name);
 // ── World ─────────────────────────────────────────────────────────────────
 
 class World {
-  constructor({ campaign, actors, pages, rng = dice.cryptoRng, uid = null, turnId = null, now = Date.now }) {
+  constructor({ campaign, actors, pages, maps = {}, rng = dice.cryptoRng, uid = null, turnId = null, now = Date.now }) {
     this.campaign = campaign;
     this.actors = actors;
     this.pages = pages;
+    this.maps = maps;
+    this.dirtyMaps = new Set();
     this.rng = rng;
     this.uid = uid;
     this.turnId = turnId;
@@ -351,9 +371,12 @@ H.attack = (w, i) => {
   const t = w.actor(i.target);
   w.requireTurn(a);
   w.spendAction(a, 'attack');
-  const r = R.attack(a, t, { with: i.weapon, adv: i.advantage, twoHanded: i.two_handed, allyAdjacent: i.ally_adjacent, reason: i.reason }, w.rng, { turnKey: w.turnKey() });
+  // With a map, range, sight, cover and who stands where are the engine's to say.
+  const at = B.attackFrom(w, a, t, i.weapon);
+  const adv = at?.disadvantage ? dice.combineAdv([i.advantage, 'disadvantage']) : i.advantage;
+  const r = R.attack(a, t, { with: i.weapon, adv, twoHanded: i.two_handed, allyAdjacent: at ? at.ally : i.ally_adjacent, thrown: !!at?.thrown, cover: at?.cover || 0, reason: i.reason }, w.rng, { turnKey: w.turnKey() });
   w.touch(a, t);
-  let s = `${a.name} attacks ${t.name} with ${r.with}: ${d20Text(r)} vs AC ${r.ac} → ${r.crit ? 'CRITICAL HIT' : r.hit ? 'hit' : 'miss'}`;
+  let s = `${a.name} attacks ${t.name} with ${r.with}${at && at.feet > 5 ? ` from ${at.feet} ft` : ''}${at?.why.length ? ` (${at.why.join(', ')})` : ''}: ${d20Text(r)} vs AC ${r.ac}${at?.cover ? ' in cover' : ''} → ${r.crit ? 'CRITICAL HIT' : r.hit ? 'hit' : 'miss'}`;
   if (r.hit) {
     s += `; damage ${rollText(r.damage)}`;
     if (r.sneakAttack) s += ` + sneak attack ${rollText(r.sneakAttack)}`;
@@ -372,7 +395,9 @@ H.cast_spell = (w, i) => {
   const targets = i.targets.map((x) => w.actor(x));
   w.requireTurn(c);
   w.spendAction(c, 'spell');
-  const r = R.castSpell(c, targets, { spell: i.spell, slotLevel: i.slot_level, adv: i.advantage, reason: i.reason }, w.rng);
+  const at = B.spellFrom(w, c, targets, i.spell);
+  const adv = at?.disadvantage ? dice.combineAdv([i.advantage, 'disadvantage']) : i.advantage;
+  const r = R.castSpell(c, targets, { spell: i.spell, slotLevel: i.slot_level, adv, cover: at?.cover || 0, reason: i.reason }, w.rng);
   w.touch(c, ...targets);
   const parts = [];
   if (r.damage && r.dc) parts.push(`damage ${rollText(r.damage)}, DC ${r.dc} ${SRD.ABILITY_NAMES[SRD.SPELLS[i.spell].save]} save`);
@@ -480,9 +505,10 @@ H.start_combat = (w, i) => {
       const { sheet, hpRoll } = R.spawnMonster(c.monster, { id, name }, w.rng);
       w.actors[id] = sheet;
       w.touch(sheet);
-      spawned.push({ sheet, hpRoll });
+      spawned.push({ sheet, hpRoll, square: c.square || null });
     }
   }
+  B.seatCreatures(w, spawned.map((s) => ({ actor: s.sheet, square: s.square })));
   const fighters = [...w.pcs().filter((p) => !R.isDead(p)), ...spawned.map((s) => s.sheet)];
   const order = R.rollInitiative(fighters, w.rng);
   const id = w.nextId('c');
@@ -494,6 +520,7 @@ H.start_combat = (w, i) => {
     order: order.map((o) => ({ id: o.id, name: o.name, initiative: o.total })),
     creatures: spawned.map((x) => ({ id: x.sheet.id, name: x.sheet.name, ac: x.sheet.ac, hp: x.sheet.hp, attacks: x.sheet.attacks.map((a) => a.key) })),
     first: order[0].name,
+    ...(w.campaign.board ? { positions: spawned.map((s) => ({ name: s.sheet.name, at: B.tokenOf(w, s.sheet) ? B.place(B.tokenOf(w, s.sheet)) : null })), from_first: B.around(w, w.actors[order[0].id]).distances } : {}),
   };
 };
 
@@ -509,6 +536,7 @@ H.next_turn = (w) => {
     round: r.round, turn_of: a.name, id: a.id, kind: a.kind,
     hp: `${a.hp}/${a.maxHp}`, dying: a.kind === 'pc' && a.hp <= 0 && !a.death.stable,
     note: a.kind === 'pc' ? 'A player character: stop and ask that player what they do.' : 'A creature: play its turn, then call next_turn.',
+    ...B.around(w, a),
   };
 };
 
@@ -525,6 +553,7 @@ H.end_combat = (w, i) => {
     w.touch(p);
     if (r.levels.length) levels.push(`${p.name} reaches level ${p.level}`);
   }
+  B.clearCreatures(w, c.spawned);
   w.campaign.combat = null;
   w.campaignDirty = true;
   w.log('combat', `Combat over (${i.outcome}). ${xp.each ? `${xp.total} XP shared: ${xp.each} each.` : 'No experience.'}${levels.length ? ` ${levels.join('; ')}!` : ''}`, { end: true, outcome: i.outcome, xp, defeated: defeated.map((d) => d.id) });
@@ -595,9 +624,42 @@ H.move_party = (w, i) => {
   if (page.kind !== 'place') throw new ToolError(`"${page.title}" is not a place.`);
   const from = w.campaign.scene.location;
   w.campaign.scene.location = slug;
+  const map = B.arrive(w, slug);
   w.campaignDirty = true;
   w.log('move', `The party arrives at ${page.title}.`, { from, to: slug });
-  return { location: page.title };
+  return { location: page.title, ...(map ? { map: B.describe(w, null) } : {}) };
+};
+
+H.move_token = (w, i) => {
+  const a = w.actor(i.actor);
+  if (!i.square === !i.toward) throw new ToolError('Give either a square or something to move toward, not both.');
+  if (i.within_feet !== null) inRange(i.within_feet, 0, 600, 'within_feet');
+  w.requireTurn(a);
+  if (i.dash) {
+    if (!w.campaign.combat) throw new ToolError('No need to dash outside a fight.');
+    w.spendAction(a, 'other');
+    w.campaign.combat.used.dash = true;
+    w.log('step', `${a.name} dashes.`, { dash: true }, a.id);
+  }
+  let square = null;
+  if (i.square) {
+    const m = B.model(w);
+    if (!m) throw new ToolError('There is no map on the table.');
+    square = B.parse(m, i.square);
+  }
+  return B.walk(w, a, { square, toward: i.toward, within: i.within_feet ?? 5 });
+};
+
+H.place_token = (w, i) => {
+  const a = w.actor(i.actor);
+  const m = B.withTokens(w);
+  if (!m) throw new ToolError('There is no map on the table.');
+  const s = B.parse(m, i.square);
+  if (!B.fits(m, a, s)) throw new ToolError(`${i.square} is taken or off the map.`);
+  B.put(w, a, s.x, s.y);
+  const at = B.place(B.tokenOf(w, a));
+  w.log('step', `${a.name} is now at ${at}${i.reason ? ` (${i.reason})` : ''}`, { to: at, placed: true }, a.id);
+  return { square: at, ...B.around(w, a) };
 };
 
 const hourText = (h) => `${String(h).padStart(2, '0')}:00`;
@@ -703,7 +765,7 @@ const dispatch = (world, name, input) => {
   const snapshot = {
     actors: JSON.stringify(world.actors), campaign: JSON.stringify(world.campaign), pages: JSON.stringify(world.pages),
     events: world.events.length, counter: world.counter, pendingFacts: world.pendingFacts.length,
-    dirtyActors: [...world.dirtyActors], dirtyPages: [...world.dirtyPages], campaignDirty: world.campaignDirty,
+    dirtyActors: [...world.dirtyActors], dirtyPages: [...world.dirtyPages], maps: JSON.stringify(Object.entries(world.maps).map(([id, d]) => [id, d.place])), dirtyMaps: [...world.dirtyMaps], campaignDirty: world.campaignDirty,
   };
   try {
     return { content: JSON.stringify(h(world, input)), isError: false };
@@ -723,6 +785,8 @@ const dispatch = (world, name, input) => {
     world.pendingFacts.length = snapshot.pendingFacts;
     world.dirtyActors = new Set(snapshot.dirtyActors);
     world.dirtyPages = new Set(snapshot.dirtyPages);
+    for (const [id, place] of JSON.parse(snapshot.maps)) world.maps[id].place = place;
+    world.dirtyMaps = new Set(snapshot.dirtyMaps);
     world.campaignDirty = snapshot.campaignDirty;
     if (e instanceof ToolError || e instanceof R.RuleError || e instanceof dice.DiceError || e instanceof W.WikiError) {
       return { content: `Refused: ${e.message}`, isError: true };

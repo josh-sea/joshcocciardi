@@ -11,6 +11,7 @@
 //   where and when the party is, from the scene and the location's page
 //   the party and anything else on stage, with ids, from the engine
 //   the fight, if there is one: order, whose turn, what they have left
+//   the battle map, if one is on the table: places, positions, distances
 //   the wiki pages this moment touches: the location, pages named in what
 //     the player typed, pages linked from those, and pages recorded lately
 //   the recent log (rolls and events) and the last few narrations
@@ -23,6 +24,7 @@
 const W = require('./wiki');
 const R = require('./rules');
 const { hourText } = require('./tools');
+const B = require('./board');
 
 const MAX_PAGE_CHARS = 9000;
 
@@ -39,7 +41,7 @@ const statLine = (a) => {
   return `- ${a.id}: ${a.name} (${a.monster}), ${a.dead ? 'DEAD' : `${hp}, AC ${s.ac}${cond}; attacks ${s.attacks.join(', ')}`}`;
 };
 
-const buildContext = ({ campaign, actors, pages, recent, narrations, actorId, playerName, text, mode = 'turn' }) => {
+const buildContext = ({ campaign, actors, pages, recent, narrations, actorId, playerName, text, mode = 'turn', world = null }) => {
   const out = [];
   out.push(`# Campaign: ${campaign.name}`);
   if (campaign.premise) out.push(`Premise: ${campaign.premise}`);
@@ -62,6 +64,9 @@ const buildContext = ({ campaign, actors, pages, recent, narrations, actorId, pl
     const used = c.used?.action ? `has used their action${c.used.attacks ? ` (${c.used.attacks} attack${c.used.attacks > 1 ? 's' : ''})` : ''}` : 'has not acted yet';
     out.push(`\n# Combat: round ${c.round}\n${order}\nIt is ${actors[cur.id]?.name}'s turn; they ${used}.`);
   }
+
+  const map = world && B.describe(world, actorId);
+  if (map) out.push(`\n${map}`);
 
   // Which pages this moment touches.
   const starts = [];

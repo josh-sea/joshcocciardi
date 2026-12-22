@@ -172,6 +172,20 @@ a.wl { color: var(--gold2); text-decoration: none; border-bottom: 1px dotted var
 dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; width: min(420px, 92vw); }
 dialog::backdrop { background: #000a; }
 
+.mapbox { position: relative; flex: none; height: 44%; min-height: 0; border-bottom: 1px solid var(--line); background: #14100b; }
+.mapbox[data-size="tall"] { height: 68%; }
+.mapbox[data-size="small"] { height: 22%; }
+#map-canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.map-tools { position: absolute; right: .5rem; top: .5rem; display: grid; gap: .35rem; }
+.map-tools button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #1a150fe0; cursor: pointer; font-size: 1.1rem; }
+.map-note { position: absolute; left: .5rem; bottom: .5rem; max-width: calc(100% - 1rem); margin: 0; padding: .3rem .6rem; border-radius: 8px; background: #1a150fe8; font-size: .85rem; pointer-events: none; }
+.map-note:empty { display: none; }
+.maprow { display: flex; align-items: center; gap: .4rem; }
+.maprow span { flex: 1; min-width: 0; }
+.filebtn { position: relative; border: 1px solid var(--line); border-radius: 10px; padding: .45rem .8rem; cursor: pointer; text-align: center; }
+.filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+dialog .busy, dialog.busy { opacity: .6; pointer-events: none; }
+
 @media (max-width: 860px) {
   body[data-screen="play"] #play { height: auto; }
   .table { grid-template-columns: 1fr; }

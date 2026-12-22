@@ -5,7 +5,8 @@
  * DM model on the server; the security rules refuse every client write.
  *
  * Firestore   lk_campaigns/{cid}, its actors, events (the hash-chained log)
- *             and wiki (the party's half): live listeners
+ *             wiki (the party's half) and maps: live listeners. Who stands
+ *             where is on the campaign document, so everyone sees moves live
  * Realtime DB lorekeeper/live/{cid}: the narration while it is being written
  */
 
@@ -69,6 +70,8 @@ export const api = {
   createCharacter: call('lkCreateCharacter'),
   begin: call('lkBegin', 320000),
   turn: call('lkTurn', 320000),
+  map: call('lkMap'),
+  move: call('lkMove'),
   verify: call('lkVerify', 130000),
   settings: call('lkSettings'),
   setKey: call('lkSetKey'),
@@ -90,5 +93,8 @@ export const watchEvents = (cid, fn, n = 300) =>
 
 export const watchWiki = (cid, fn) =>
   onSnapshot(collection(fs, 'lk_campaigns', cid, 'wiki'), (s) => fn(Object.fromEntries(s.docs.map((d) => [d.id, d.data()]))));
+
+export const watchMaps = (cid, fn) =>
+  onSnapshot(collection(fs, 'lk_campaigns', cid, 'maps'), (s) => fn(Object.fromEntries(s.docs.map((d) => [d.id, d.data()]))), () => {});
 
 export const watchLive = (cid, fn) => onValue(ref(rtdb, `lorekeeper/live/${cid}`), (s) => fn(s.val()));

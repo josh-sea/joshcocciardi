@@ -38,17 +38,40 @@ shows 9.
 | Part | Where | What it holds |
 |---|---|---|
 | **Rules engine** | `functions/lorekeeper/rules.js`, `srd.js`, `dice.js` | Characters, monsters, checks, saves, attacks, damage, dying, spells, rests, XP, gear, initiative. Pure functions; dice come from `crypto.randomInt` on the server. |
-| **DM tools** | `functions/lorekeeper/tools.js` | The 23 tools the model may call. Every call is checked against its schema here, not by the API, which allows only 20 strict tools in a request. Combat turn order and one action per turn are enforced here. |
+| **DM tools** | `functions/lorekeeper/tools.js` | The 25 tools the model may call. Every call is checked against its schema here, not by the API, which allows only 20 strict tools in a request. Combat turn order and one action per turn are enforced here. |
+| **Battle map** | `functions/lorekeeper/board.js`, `battlemap/` | Where everyone stands, walking, range, sight, cover, and the map in words for the model. `battlemap/` is a generated copy of Battle Map's code: after changing `apps/battle-map/js`, run `node scripts/sync-battlemap.mjs`. |
 | **Event log** | `functions/lorekeeper/ledger.js` | Append-only and hash-chained: each event's hash covers the one before it. **Verify the whole log** in the app walks the chain and reports the first event that does not match. |
 | **Wiki** | `functions/lorekeeper/wiki.js` | The campaign's canon as a graph of pages (places, people, factions, items, events, lore, quests) linked with `[[Page]]`. Facts are never deleted, only superseded. Each fact is `party` (the table can read it) or `dm` (stored apart, and logged only as a hash so a later reveal can prove it was decided in advance). |
 | **Model loop** | `functions/lorekeeper/llm.js`, `prompts.js`, `context.js` | The streaming tool loop, the system prompt, and the per-turn context. |
 | **Storage** | `functions/lorekeeper/store.js` | Firestore layout, the turn lock and the commit. |
 | **App** | `apps/lorekeeper/` | Sign in, character builder, the table (log, narration, sheet, wiki, fight tracker), settings. |
 
-Players can read their campaign's character sheets, log and party wiki. They
+Players can read their campaign's character sheets, log, maps and party wiki. They
 cannot write anything, and cannot read the DM wiki, the creatures' full
 sheets (the table sees "unhurt", "wounded", "bloodied"), the spend or the API
 key. See the `lk_` block in `firestore.rules`.
+
+## Maps
+
+The owner opens the map button and adds the map that is open in Battle Map on
+the same device, or a saved `.battlemap.json` file. Everyone in the party gets
+a token, creatures join when a fight starts, and all players see moves as they
+happen. A map belongs to the place the party is in, goes away when they leave
+and comes back when they return.
+
+- **Exploring:** drag your token, or tap it and tap a square. This makes no
+  model call. The DM reads where you went when someone next types an action.
+  The owner may set any character anywhere.
+- **In a fight:** only the character whose turn it is moves, up to their speed.
+  Difficult ground costs double and walls are walked around. A dash is asked
+  for in words, because it costs the action.
+- **Attacks and spells** are refused out of range or with a wall or building
+  in the way. Trees give half cover (+2 AC). Shooting at long range or with an
+  enemy adjacent is at disadvantage, and the engine works out sneak attack
+  from where people stand.
+
+Without a map everything plays in words, as before. Not there yet: opportunity
+attacks, hidden creatures and fog of war.
 
 ## Setting up a game
 
@@ -68,8 +91,8 @@ and the tone.
 
 ## Tests
 
-Four suites in `functions/test/` (see its README): the pure engine and the
-model loop run in CI; the security rules and the turn commit run against the
+Five suites in `functions/test/` (see its README): the pure engine, the
+map and the model loop run in CI; the security rules and the turn commit run against the
 emulators.
 
 ## Rules content

@@ -10,6 +10,7 @@
 import * as net from './net.js';
 import * as O from './options.js';
 import { esc, eventHtml, sheetHtml, pageHtml, paragraphs, hpClass, slugify } from './render.js';
+import { createMapView } from './mapview.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -22,6 +23,7 @@ const state = {
   actors: {},
   events: [],
   wiki: {},
+  maps: {},
   live: null,
   page: null,
   unsub: [],
@@ -110,7 +112,7 @@ window.addEventListener('hashchange', route);
 
 const openCampaign = (cid) => {
   stopWatching();
-  Object.assign(state, { cid, campaign: null, actors: {}, events: [], wiki: {}, live: null, page: null });
+  Object.assign(state, { cid, campaign: null, actors: {}, events: [], wiki: {}, maps: {}, live: null, page: null });
   $('#log').innerHTML = '';
   show('loading');
   state.unsub.push(net.watchCampaign(cid, (c) => {
@@ -122,9 +124,10 @@ const openCampaign = (cid) => {
     if (document.body.dataset.screen !== 'play') show('play');
     renderPlay();
   }, () => { alert('You are not in that campaign.'); location.hash = ''; }));
-  state.unsub.push(net.watchActors(cid, (a) => { state.actors = a; renderSide(); renderLobby(); }));
+  state.unsub.push(net.watchActors(cid, (a) => { state.actors = a; renderSide(); renderLobby(); renderMap(); }));
   state.unsub.push(net.watchEvents(cid, (ev) => { state.events = ev; renderLog(); renderLobby(); renderTurnBox(); }));
   state.unsub.push(net.watchWiki(cid, (w) => { state.wiki = w; renderWiki(); }));
+  state.unsub.push(net.watchMaps(cid, (m) => { state.maps = m; renderMap(); if ($('#dlg-maps').open) renderMapList(); }));
   state.unsub.push(net.watchLive(cid, (l) => { state.live = l; renderLive(); }));
 };
 
@@ -201,6 +204,8 @@ const renderPlay = () => {
   $('#camp-when').textContent = c.started ? `Day ${c.scene?.day ?? 1}, ${hour}:00${c.scene?.location && state.wiki[c.scene.location] ? ` · ${state.wiki[c.scene.location].title}` : ''}` : 'Not begun';
   $('#camp-code').textContent = c.code;
   $('#btn-settings').hidden = !isOwner();
+  $('#btn-maps').hidden = !isOwner();
+  renderMap();
   renderCombat();
   renderLobby();
   renderSide();
@@ -302,6 +307,76 @@ $('#form-turn').addEventListener('submit', async (e) => {
 
 $('#turn-text').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#form-turn').requestSubmit(); }
+});
+
+// ── The map ───────────────────────────────────────────────────────────────
+
+let noteTimer = null;
+const mapNote = (text) => {
+  $('#map-note').textContent = text;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { $('#map-note').textContent = ''; }, 4000);
+};
+
+const mapView = createMapView($('#map-canvas'), {
+  onNote: mapNote,
+  onMove: (actorId, x, y) => net.api.move({ cid: state.cid, actorId, x, y }),
+});
+
+const renderMap = () => {
+  const c = state.campaign;
+  const doc = c?.board ? state.maps[c.board.mapId] : null;
+  $('#mapbox').hidden = !doc;
+  mapView.update(doc, { campaign: c, actors: state.actors, uid: state.user?.uid, myId: myActorId() });
+};
+
+$('#map-me').addEventListener('click', () => mapView.centre());
+$('#map-fit').addEventListener('click', () => mapView.fit());
+$('#map-size').addEventListener('click', () => {
+  const box = $('#mapbox');
+  const next = { '': 'tall', tall: 'small', small: '' }[box.dataset.size || ''];
+  box.dataset.size = next;
+});
+
+const renderMapList = () => {
+  const on = state.campaign?.board?.mapId;
+  const list = Object.values(state.maps).sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+  $('#map-list').innerHTML = list.map((m) => `<li class="maprow"><span><b>${esc(m.name)}</b> <small class="muted">${m.map.width}×${m.map.height}${m.place && state.wiki[m.place] ? ` · ${esc(state.wiki[m.place].title)}` : ''}${m.id === on ? ' · on the table' : ''}</small></span>${m.id === on ? '' : `<button type="button" class="ghost" data-map-show="${esc(m.id)}">Show</button>`}<button type="button" class="ghost" data-map-delete="${esc(m.id)}">Delete</button></li>`).join('') || '<li class="muted">No maps yet.</li>';
+  $('#map-hide').hidden = !on;
+};
+
+const mapAction = async (data) => {
+  $('#map-error').textContent = '';
+  $('#dlg-maps').classList.add('busy');
+  try { await net.api.map({ cid: state.cid, ...data }); if (data.action !== 'delete') $('#dlg-maps').close(); }
+  catch (err) { $('#map-error').textContent = err.message; }
+  $('#dlg-maps').classList.remove('busy');
+};
+const addMapText = (text, missing) => {
+  let map = null;
+  try { map = JSON.parse(text); } catch { /* handled below */ }
+  if (!map || map.format !== 'battle-map') { $('#map-error').textContent = missing; return; }
+  mapAction({ action: 'add', map });
+};
+
+$('#btn-maps').addEventListener('click', () => { $('#map-error').textContent = ''; renderMapList(); $('#dlg-maps').showModal(); });
+$('#map-close').addEventListener('click', () => $('#dlg-maps').close());
+$('#map-hide').addEventListener('click', () => mapAction({ action: 'hide' }));
+$('#map-add-current').addEventListener('click', () => {
+  let text = null;
+  try { text = localStorage.getItem('battle-map:current'); } catch { /* private mode */ }
+  addMapText(text, 'There is no map in Battle Map on this device yet. Draw one there first, or add a file.');
+});
+$('#map-file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) addMapText(await f.text(), 'That is not a Battle Map file. Use Save in Battle Map to make one.');
+});
+$('#map-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.mapShow) mapAction({ action: 'show', mapId: b.dataset.mapShow });
+  if (b.dataset.mapDelete && confirm('Delete this map from the campaign?')) mapAction({ action: 'delete', mapId: b.dataset.mapDelete });
 });
 
 // ── Side panel ────────────────────────────────────────────────────────────

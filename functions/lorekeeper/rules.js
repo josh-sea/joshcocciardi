@@ -195,7 +195,7 @@ const attackAdvSources = (attacker, target, ranged) => {
 /* A weapon attack by a character, or a stat-block attack by a creature.
    `with` is a weapon key (characters) or an attack key (creatures). */
 const attack = (attacker, target, opts, rng, ctx = {}) => {
-  const { adv = 'none', twoHanded = false, allyAdjacent = false, reason } = opts;
+  const { adv = 'none', twoHanded = false, allyAdjacent = false, cover = 0, reason } = opts;
   assertCanAct(attacker);
   if (attacker.id === target.id) fail('A creature cannot attack itself.');
   if (isDead(target)) fail(`${target.name} is already dead.`);
@@ -236,14 +236,14 @@ const attack = (attacker, target, opts, rng, ctx = {}) => {
   const advState = dice.combineAdv([adv, ...attackAdvSources(attacker, target, ranged)]);
   const d = dice.d20(rng, advState);
   const mod = toHitParts.reduce((a, p) => a + p.value, 0);
-  const ac = armorClass(target);
+  const ac = armorClass(target) + cover;
   const autoCritMelee = !ranged && anyOf(target, ['paralyzed', 'unconscious']);
   const hit = d.natural !== 1 && (d.natural === 20 || d.natural + mod >= ac);
   const crit = hit && (d.natural === 20 || autoCritMelee);
   const record = {
     kind: 'attack', actor: attacker.id, target: target.id, with: label, ranged, adv: advState,
     d20: d.rolls, natural: d.natural, parts: toHitParts, mod, total: d.natural + mod, ac,
-    hit, crit, reason: reason || null,
+    hit, crit, reason: reason || null, ...(cover ? { cover } : {}),
   };
   if (!hit) return record;
 
@@ -383,7 +383,7 @@ const upcast = (notation, scale, extra) => {
   return `${base.count + add.count * extra}d${base.sides}${dice.fmtMod(base.mod)}`;
 };
 
-const castSpell = (caster, targets, { spell, slotLevel, adv = 'none', reason }, rng) => {
+const castSpell = (caster, targets, { spell, slotLevel, adv = 'none', cover = 0, reason }, rng) => {
   assertCanAct(caster);
   if (caster.kind !== 'pc' || !SRD.CLASSES[caster.cls]?.caster) fail(`${caster.name} cannot cast spells.`);
   const S = SRD.SPELLS[spell];
@@ -441,7 +441,7 @@ const castSpell = (caster, targets, { spell, slotLevel, adv = 'none', reason }, 
     for (const t of targets.slice(0, 1)) {
       const advState = dice.combineAdv([adv, ...attackAdvSources(caster, t, !S.melee)]);
       const d = dice.d20(rng, advState);
-      const ac = armorClass(t);
+      const ac = armorClass(t) + cover;
       const hit = d.natural !== 1 && (d.natural === 20 || d.natural + mod >= ac);
       const crit = hit && d.natural === 20;
       const res = { target: t.id, d20: d.rolls, natural: d.natural, adv: advState, parts, mod, total: d.natural + mod, ac, hit, crit };

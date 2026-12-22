@@ -9,6 +9,8 @@
 //   lkBegin           callable, owner → session zero: the DM builds the
 //                     opening scene into the wiki and narrates it
 //   lkTurn            callable, member with a character → one player turn
+//   lkMap             callable, owner → add, show, put away or delete a map
+//   lkMove            callable, member → walk your own token (no model call)
 //   lkVerify          callable, member → walk the event log's hash chain
 //   lkSettings        callable, owner → model, effort, daily budget, tone
 //   lkSetKey          callable, admin → store the Anthropic API key
@@ -27,8 +29,9 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { isAdminToken } = require('../seasonalbox/config');
 const S = require('./store');
 const R = require('./rules');
+const B = require('./board');
 const ledger = require('./ledger');
-const { World } = require('./tools');
+const { World, ToolError } = require('./tools');
 const { buildContext } = require('./context');
 const { SYSTEM, SETUP } = require('./prompts');
 const { runDm, clientFor, describeError, DEFAULT_MODEL, MODELS, EFFORTS } = require('./llm');
@@ -87,7 +90,7 @@ exports.lkCreateCampaign = onCall(OPTS, async (request) => {
     members: { [uid]: { name: playerName, characterId: null, joinedAt: now } },
     memberUids: [uid],
     scene: { location: null, day: 1, hour: 8 },
-    combat: null, idCounter: 0, headSeq: 0, headHash: ledger.GENESIS,
+    combat: null, board: null, idCounter: 0, headSeq: 0, headHash: ledger.GENESIS,
     recentPages: [], public: { creatures: [], turnOf: null }, lock: null, started: false,
     settings: { model: DEFAULT_MODEL, effort: 'medium', dailyBudgetUsd: 3 },
     createdAt: now, updatedAt: now,
@@ -193,6 +196,70 @@ exports.lkVerify = onCall({ ...OPTS, timeoutSeconds: 120 }, async (request) => {
   return { ...r, ok: r.ok && headOk, headMatches: headOk };
 });
 
+// ── The map ───────────────────────────────────────────────────────────────
+
+const changeBoard = async (cid, uid, fn) => {
+  let r;
+  try {
+    r = await S.boardChange(cid, { uid, World }, fn);
+  } catch (e) {
+    if (e instanceof R.RuleError || e instanceof ToolError) throw new HttpsError('failed-precondition', e.message);
+    throw e;
+  }
+  if (!r.ok) throw new HttpsError(r.reason === 'busy' ? 'aborted' : 'not-found', r.reason === 'busy' ? 'The DM is resolving a turn. Try again in a moment.' : 'No such campaign.');
+  return r.result;
+};
+
+exports.lkMap = onCall(OPTS, async (request) => {
+  const uid = requireAuth(request);
+  const cid = cidOf(request.data);
+  const c = await loadMember(cid, uid);
+  if (c.ownerUid !== uid) throw new HttpsError('permission-denied', 'Only the campaign owner sets out maps.');
+  const { action, mapId, map } = request.data || {};
+  if (action === 'add' && JSON.stringify(map ?? null).length > 200000) throw new HttpsError('invalid-argument', 'That map file is too big.');
+  return changeBoard(cid, uid, (w) => {
+    if (w.campaign.combat) throw new ToolError('Finish the fight before changing the map.');
+    if (action === 'hide') { B.hideMap(w); return {}; }
+    if (action === 'add') {
+      if (Object.keys(w.maps).length >= B.MAX_MAPS) throw new ToolError(`A campaign holds ${B.MAX_MAPS} maps. Delete one first.`);
+      const clean = B.cleanMap(map);
+      const id = w.nextId('map');
+      w.maps[id] = { id, name: clean.name, map: clean, place: null, addedAt: Date.now() };
+      B.showMap(w, id);
+      w.log('board', `A map is laid on the table: ${clean.name}.`, { map: id });
+      return { mapId: id };
+    }
+    if (typeof mapId !== 'string' || !Object.hasOwn(w.maps, mapId)) throw new ToolError('No such map.');
+    if (action === 'show') {
+      B.showMap(w, mapId);
+      w.log('board', `A map is laid on the table: ${w.maps[mapId].name}.`, { map: mapId });
+      return { mapId };
+    }
+    if (action === 'delete') {
+      if (w.campaign.board?.mapId === mapId) B.hideMap(w);
+      delete w.maps[mapId];
+      return {};
+    }
+    throw new ToolError('Unknown map action.');
+  });
+});
+
+exports.lkMove = onCall(OPTS, async (request) => {
+  const uid = requireAuth(request);
+  const cid = cidOf(request.data);
+  const c = await loadMember(cid, uid);
+  const { actorId, x, y } = request.data || {};
+  return changeBoard(cid, uid, (w) => {
+    const a = typeof actorId === 'string' && Object.hasOwn(w.actors, actorId) ? w.actors[actorId] : null;
+    if (!a || a.kind !== 'pc') throw new ToolError('That is not a character you can move.');
+    const mine = a.ownerUid === uid;
+    if (!mine && c.ownerUid !== uid) throw new ToolError(`Only ${a.name}'s player moves them.`);
+    if (!mine && w.campaign.combat) throw new ToolError(`In a fight, only ${a.name}'s player moves them.`);
+    // The owner laying out the table may set anyone anywhere.
+    return B.drag(w, a, x, y, { arrange: c.ownerUid === uid });
+  });
+});
+
 // ── Turns ─────────────────────────────────────────────────────────────────
 
 /* Writes the live narration to the Realtime Database at most every 300ms. */
@@ -240,7 +307,9 @@ const runTurn = async ({ cid, uid, mode, text }) => {
     const data = await S.loadWorldData(cid);
     const member = data.campaign.members[uid];
     const actorId = member.characterId;
-    const world = new World({ campaign: data.campaign, actors: data.actors, pages: data.pages, uid, turnId });
+    const world = new World({ campaign: data.campaign, actors: data.actors, pages: data.pages, maps: data.maps, uid, turnId });
+    B.flushTrail(world);
+    B.seatParty(world);
     const actor = actorId ? world.actors[actorId] : null;
     live = liveWriter(cid, { turnId, uid, who: actor?.name || member.name, mode });
     await live.start();
@@ -255,9 +324,10 @@ const runTurn = async ({ cid, uid, mode, text }) => {
 
     const userText = buildContext({
       campaign: data.campaign, actors: world.actors, pages: world.pages,
-      recent: data.events.filter((e) => e.type !== 'narration').slice(-20),
+      // The steps players took since the last turn come in just before this one.
+      recent: [...data.events, ...world.events.filter((e) => e.type === 'step')].filter((e) => e.type !== 'narration').slice(-20),
       narrations: data.events.filter((e) => e.type === 'narration').slice(-3).map((e) => e.data.text),
-      actorId, playerName: member.name, text, mode,
+      actorId, playerName: member.name, text, mode, world,
     });
     const system = mode === 'setup' ? `${SYSTEM}\n\n${SETUP}` : SYSTEM;
 
