@@ -4,6 +4,7 @@
  */
 import * as M from '../../battle-map/js/map.js';
 import { TERRAINS, TERRAIN_BY_KEY, bleedsOnto } from '../../battle-map/js/terrain.js';
+import * as P from '../../battle-map/js/prompt.js';
 
 let failures = 0, passes = 0;
 const ok = (name, cond, extra) => {
@@ -179,6 +180,55 @@ console.log('\nundo');
   for (let i = 0; i < 5; i++) h.push(M.cloneMap(cur));
   ok('history is capped', h.undoStack.length === 3);
   ok('undo with nothing left returns null', new M.History().undo(cur) === null);
+}
+
+console.log('\nrender prompt');
+{
+  ok('square maps ask for 1:1', P.closestAspect(12, 12) === '1:1');
+  ok('a 24x18 map asks for 4:3', P.closestAspect(24, 18) === '4:3');
+  ok('a 40x24 map asks for 5:3-ish 16:9 or 3:2', ['3:2', '16:9'].includes(P.closestAspect(40, 24)), P.closestAspect(40, 24));
+  ok('tall maps ask for portrait', P.closestAspect(10, 30) === '9:16' || P.closestAspect(10, 30) === '2:3');
+
+  const m = M.createMap(30, 30, T.grass, 'Riverside');
+  ok('regions name corners and centre', P.region(m, 1, 1) === 'top left' && P.region(m, 15, 15) === 'center' && P.region(m, 15, 29) === 'bottom' && P.region(m, 29, 15) === 'right');
+
+  M.fillRect(m, 0, 0, 9, 9, T.forest);
+  for (let y = 0; y < 30; y++) M.setCell(m, 15, y, T.shallow);
+  M.setCell(m, 15, 12, T.wood);
+  const sum = P.terrainSummary(m);
+  ok('terrain summary is sorted by share', sum[0].key === 'grass' && sum[1].key === 'forest');
+  ok('terrain summary says where it mostly is', sum.find((t) => t.key === 'forest').where === 'top left');
+  ok('wood beside water reads as a bridge', P.hasBridge(m));
+  const split = M.createMap(30, 30, T.grass);
+  M.fillRect(split, 0, 0, 7, 7, T.forest); M.fillRect(split, 22, 22, 29, 29, T.forest);
+  ok('terrain in two corners names both corners', P.terrainSummary(split).find((t) => t.key === 'forest').where === 'top left and bottom right');
+  ok('a single terrain is everywhere', P.terrainSummary(M.createMap(6, 6))[0].where === 'everywhere');
+  ok('no bridge on dry land', !P.hasBridge(M.createMap(6, 6)));
+
+  M.addStructure(m, M.makeStructure('building', { x: 3, y: 3, w: 3, h: 2, label: 'Inn' }));
+  M.addStructure(m, M.makeStructure('building', { x: 20, y: 20, w: 2, h: 2, material: 'thatch', label: '' }));
+  M.addStructure(m, M.makeStructure('wall', { x1: 20, y1: 5, x2: 26, y2: 5 }));
+  M.addStructure(m, M.makeStructure('tower', { x: 20, y: 5, r: 0.75, label: '' }));
+  M.addStructure(m, M.makeStructure('tower', { x: 26, y: 5, r: 0.75, label: '' }));
+  M.addStructure(m, M.makeStructure('tower', { x: 10, y: 25, r: 1, label: 'Watch "post"' }));
+  M.addStructure(m, M.makeStructure('label', { x: 15, y: 28, label: 'Old River' }));
+  const lines = P.structureLines(m);
+  ok('named buildings are listed with their name and place', lines.some((l) => l.includes('"Inn"') && l.includes('3x2') && l.includes('top left')));
+  ok('unnamed buildings are still listed', lines.some((l) => l.includes('thatched') && l.includes('bottom right')));
+  ok('wall towers fold into the wall line', lines.filter((l) => l.includes('round stone tower with battlements')).length === 1 && lines.some((l) => l.includes('joined by 2 round stone towers')));
+  ok('quotes in names are cleaned', lines.some((l) => l.includes('"Watch post"')));
+  ok('place labels are named but not to be written', lines.some((l) => l.includes('"Old River"') && l.includes('do not write')));
+
+  const top = P.buildPrompt(m, { style: 'topdown', time: 'night', season: 'winter', notes: 'light rain' });
+  ok('top-down prompt asks for straight down', /top-down orthographic/.test(top) && /Do NOT draw a grid/.test(top));
+  ok('prompt states the size', top.includes('30 by 30 squares'));
+  ok('prompt only explains terrains on the map', top.includes('dense forest') && !top.includes('molten lava'));
+  ok('prompt carries light, season and notes', top.includes('moonlit') && top.includes('winter') && top.includes('light rain'));
+  ok('prompt mentions the bridge', top.includes('wooden bridge'));
+  const aerial = P.buildPrompt(m, { style: 'aerial' });
+  ok('aerial prompt asks for a bird\'s-eye view', /bird's-eye/.test(aerial) && /far side/.test(aerial));
+  ok('defaults are day and summer', aerial.includes('midday') && aerial.includes('summer'));
+  ok('long notes are cut', !P.buildPrompt(m, { notes: 'x'.repeat(1000) }).includes('x'.repeat(301)));
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

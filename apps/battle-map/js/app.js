@@ -1,8 +1,9 @@
-/* Battle Map: the page. Tools, gestures, undo, saving and export. */
+/* Battle Map: the page. Tools, gestures, undo, saving, export and AI render. */
 
 import { TERRAINS, TERRAIN_BY_KEY } from './terrain.js';
 import * as M from './map.js';
 import * as R from './render.js';
+import * as P from './prompt.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -53,6 +54,7 @@ let dpr = 1;
 const prefs = Object.assign({
   tool: 'brush', terrain: TERRAIN_BY_KEY.forest, size: 1, grid: true,
   materials: { building: 'wood', tower: 'stone', wall: 'stone' }, wallTowers: true, exportPx: 70, exportGrid: true,
+  render: { style: 'topdown', time: 'day', season: 'summer', quality: 'fast', notes: '', grid: false },
 }, loadJSON(PREFS_KEY) || {});
 if (!M.validTerrain(prefs.terrain)) prefs.terrain = 0;
 
@@ -789,6 +791,133 @@ function setupExport() {
   });
 }
 
+/* ---------- AI render ---------- */
+
+const RENDER_OPTS = {
+  style: [['topdown', 'Battle map'], ['aerial', 'Aerial view']],
+  time: [['day', 'Day'], ['dusk', 'Dusk'], ['night', 'Night']],
+  season: [['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']],
+  quality: [['fast', 'Fast'], ['best', 'Best']],
+};
+const CHIP_ROWS = { style: 'rStyle', time: 'rTime', season: 'rSeason', quality: 'rQuality' };
+let lastRender = null; // { image: HTMLImageElement, style, name }
+let rendering = false;
+
+/* The map's own picture, without grid or labels, as the model's layout
+ * reference. Long side about 1536 pixels. */
+function layoutCanvas() {
+  const px = Math.max(16, Math.min(96, Math.floor(1536 / Math.max(map.w, map.h))));
+  return R.renderMapImage(map, px, { grid: false, labels: false });
+}
+
+const renderOpts = () => ({ ...prefs.render, notes: $('rNotes').value });
+
+function refreshRenderUI() {
+  const r = prefs.render;
+  for (const [key, id] of Object.entries(CHIP_ROWS)) {
+    $(id).innerHTML = RENDER_OPTS[key].map(([v, label]) =>
+      `<button type="button" class="chip${r[key] === v ? ' on' : ''}" data-rkey="${key}" data-rval="${v}">${label}</button>`).join('');
+  }
+  $('rPrompt').value = P.buildPrompt(map, renderOpts());
+  const has = !!lastRender;
+  $('renderView').classList.toggle('has-image', has);
+  $('saveRender').hidden = !has;
+  $('renderGridWrap').hidden = !has || lastRender.style !== 'topdown';
+  $('renderGrid').checked = r.grid;
+  $('doRender').textContent = has ? 'Render again' : 'Render';
+  $('doRender').disabled = rendering;
+  if (has) showRenderImage();
+}
+
+function finalRenderCanvas() {
+  const img = lastRender.image;
+  if (lastRender.style === 'topdown') return R.fitRenderToMap(img, map, { grid: prefs.render.grid });
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  c.getContext('2d').drawImage(img, 0, 0);
+  return c;
+}
+
+function showRenderImage() {
+  const el = $('renderImg');
+  if (lastRender.style === 'topdown' && prefs.render.grid) el.src = finalRenderCanvas().toDataURL('image/jpeg', 0.9);
+  else el.src = lastRender.image.src;
+}
+
+const RENDER_MESSAGES = ['Painting your map…', 'Planting the trees…', 'Raising the walls…', 'Filling the river…', 'Adding the last details…'];
+
+async function doRender() {
+  if (rendering) return;
+  rendering = true;
+  $('renderError').hidden = true;
+  $('renderBusy').hidden = false;
+  refreshRenderUI();
+  let i = 0;
+  $('renderBusyText').textContent = RENDER_MESSAGES[0];
+  const ticker = setInterval(() => { i = (i + 1) % RENDER_MESSAGES.length; $('renderBusyText').textContent = RENDER_MESSAGES[i]; }, 4000);
+  try {
+    const opts = renderOpts();
+    prefs.render.notes = opts.notes;
+    savePrefs();
+    const layout = layoutCanvas();
+    const reference = { data: layout.toDataURL('image/png').split(',')[1], mimeType: 'image/png' };
+    const AI = await import('./ai.js');
+    const out = await AI.renderImage({
+      prompt: P.buildPrompt(map, opts),
+      reference,
+      aspectRatio: P.closestAspect(map.w, map.h),
+      quality: opts.quality,
+    });
+    const image = new Image();
+    image.src = `data:${out.mimeType};base64,${out.data}`;
+    await image.decode();
+    lastRender = { image, style: opts.style, name: map.name };
+  } catch (err) {
+    $('renderError').textContent = err.message || String(err);
+    $('renderError').hidden = false;
+  } finally {
+    clearInterval(ticker);
+    rendering = false;
+    $('renderBusy').hidden = true;
+    refreshRenderUI();
+  }
+}
+
+function setupRender() {
+  $('rNotes').value = prefs.render.notes || '';
+  $('renderBtn').addEventListener('click', () => {
+    refreshRenderUI();
+    $('renderDlg').showModal();
+  });
+  $('renderDlg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rkey]');
+    if (!b) return;
+    prefs.render[b.dataset.rkey] = b.dataset.rval;
+    savePrefs();
+    refreshRenderUI();
+  });
+  $('rNotes').addEventListener('input', () => { $('rPrompt').value = P.buildPrompt(map, renderOpts()); });
+  $('rNotes').addEventListener('change', () => { prefs.render.notes = $('rNotes').value; savePrefs(); });
+  $('doRender').addEventListener('click', doRender);
+  $('renderGrid').addEventListener('change', () => { prefs.render.grid = $('renderGrid').checked; savePrefs(); refreshRenderUI(); });
+  $('saveRender').addEventListener('click', async () => {
+    if (!lastRender) return;
+    const c = finalRenderCanvas();
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    if (blob) await shareOrDownload(blob, `${slug(lastRender.name)}-render-${lastRender.style}.png`);
+  });
+  $('copyPrompt').addEventListener('click', async () => {
+    const btn = $('copyPrompt');
+    try { await navigator.clipboard.writeText($('rPrompt').value); btn.textContent = 'Copied'; }
+    catch { $('rPrompt').select(); btn.textContent = 'Selected, copy it'; }
+    setTimeout(() => { btn.textContent = 'Copy prompt'; }, 1800);
+  });
+  $('saveLayout').addEventListener('click', async () => {
+    const blob = await new Promise((r) => layoutCanvas().toBlob(r, 'image/png'));
+    if (blob) await shareOrDownload(blob, `${slug(map.name)}-layout.png`);
+  });
+}
+
 async function shareOrDownload(blob, name) {
   const file = new File([blob], name, { type: 'image/png' });
   const touch = matchMedia('(pointer: coarse)').matches;
@@ -833,6 +962,7 @@ function init() {
   renderTools();
   setupMenu();
   setupExport();
+  setupRender();
 
   $('tools').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tool]');
