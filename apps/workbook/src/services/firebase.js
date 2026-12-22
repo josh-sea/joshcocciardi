@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
@@ -17,6 +18,18 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+
+// App Check: Google only answers AI Logic requests that carry this token. The
+// site key is public. localhost is not on the key's domain list, so the AI does
+// not answer in local development.
+try {
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider('6Ldb6E0uAAAAAKncxIGYNHHEiz28RlOr8-av3MO5'),
+    isTokenAutoRefreshEnabled: true,
+  });
+} catch (e) {
+  console.warn('[firebase] App Check did not start:', e);
+}
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);

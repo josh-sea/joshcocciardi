@@ -28,6 +28,19 @@ const firebaseConfig = {
 };
 
 const app     = initializeApp(firebaseConfig);
+
+// App Check: Google only answers the AI (js/ai.js) for requests that carry
+// this token. The site key is public. If it cannot start, everything but the
+// AI still works.
+try {
+  const { initializeAppCheck, ReCaptchaEnterpriseProvider } =
+    await import('https://www.gstatic.com/firebasejs/12.9.0/firebase-app-check.js');
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider('6Ldb6E0uAAAAAKncxIGYNHHEiz28RlOr8-av3MO5'),
+    isTokenAutoRefreshEnabled: true,
+  });
+} catch (e) { console.warn('[Store] App Check did not start:', e); }
+
 const auth    = getAuth(app);
 const db      = getFirestore(app);
 const storage = getStorage(app);

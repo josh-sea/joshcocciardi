@@ -26,11 +26,19 @@ const firebaseConfig = {
   appId: '1:21223323384:web:2df2e363a8a4a52adaed0d',
 };
 
+/* The public reCAPTCHA Enterprise site key, shared with Cellar. Google only
+ * answers AI Logic requests that carry an App Check token. */
+const APP_CHECK_SITE_KEY = '6Ldb6E0uAAAAAKncxIGYNHHEiz28RlOr8-av3MO5';
+
 let sdk = null;
 async function load() {
   if (!sdk) {
-    const [appMod, aiMod] = await Promise.all([import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-ai.js`)]);
+    const [appMod, aiMod, checkMod] = await Promise.all(['app', 'ai', 'app-check'].map((m) => import(`${SDK}/firebase-${m}.js`)));
     const app = appMod.getApps().find((a) => a.name === 'battle-map') || appMod.initializeApp(firebaseConfig, 'battle-map');
+    checkMod.initializeAppCheck(app, {
+      provider: new checkMod.ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),
+      isTokenAutoRefreshEnabled: true,
+    });
     sdk = { ai: aiMod.getAI(app, { backend: new aiMod.GoogleAIBackend() }), getGenerativeModel: aiMod.getGenerativeModel };
   }
   return sdk;
@@ -72,7 +80,11 @@ export async function renderImage({ prompt, reference, aspectRatio, quality = 'f
 
 export function friendlyError(e, choice = MODELS.fast) {
   const msg = String(e?.message || e || '');
-  if (/api-not-enabled|AI Logic|firebasevertexai|Gemini Developer API.*(not|disabled)|SERVICE_DISABLED/i.test(msg)) {
+  // First, because every AI Logic error mentions firebasevertexai in its address.
+  if (/app.?check|recaptcha/i.test(msg)) {
+    return 'Google could not confirm this page is the real Battle Map, so it refused the render. Reload and try again. Private browsing and content blockers can cause this.';
+  }
+  if (/api-not-enabled|AI Logic|Gemini Developer API.*(not|disabled)|SERVICE_DISABLED/i.test(msg)) {
     return 'AI renders are not switched on for this project yet. In the Firebase console, open "AI Logic" and enable the Gemini Developer API, then try again.';
   }
   if (/not found|404|is not supported|unsupported model|does not support/i.test(msg)) {

@@ -88,6 +88,10 @@ rules, and deploys the `synthesizeWord` function.
 - **AI Logic** — in the Firebase console, enable the **Gemini Developer API**
   under *AI Logic* for `josh-cocciardi` (same requirement as Collector/Recipe
   Box). Without it, page reading shows a friendly "AI isn't switched on" error.
+- **App Check** — Google requires a token on every AI Logic request.
+  `src/services/firebase.js` sends one with the public site key Cellar uses
+  (see `apps/cellar/README.md`). This app has its own Firebase web app, which
+  must be registered under App Check with that key.
 - **Cloud Text-to-Speech API** — enable it on the GCP project so
   `synthesizeWord` can generate voice clips. Until it's on (or if it ever
   fails), words still read aloud via the on-device fallback — they just aren't

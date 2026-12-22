@@ -74,7 +74,9 @@ building, tower and wall, plus the chosen look.
   prompt and save the layout image for use in the Gemini app by hand.
 
 Needs the Firebase project on the Blaze plan with AI Logic's Gemini
-Developer API enabled. Model names live in `js/ai.js`.
+Developer API enabled. Google also requires a Firebase App Check token, sent
+with the public site key Cellar uses (see `apps/cellar/README.md`). Model
+names live in `js/ai.js`.
 
 ## Files
 

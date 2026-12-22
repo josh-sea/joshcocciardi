@@ -52,7 +52,8 @@ written in `ai.service.js` using **Firebase AI Logic** — the same no-API-key
 approach Recipe Box uses (`apps/recipebox/js/ai.js`); access is gated by the
 Firebase project, nothing secret ships to the client. Voice is sent to Gemini as
 audio (it transcribes and structures in one call); photos are shrunk client-side
-first.
+first. Google requires an App Check token on these calls;
+`src/services/firebase.js` sends one with the site key Cellar uses.
 
 ## Data model (Firestore, all namespaced `collector_*`)
 
