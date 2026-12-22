@@ -4,6 +4,8 @@
  */
 import * as W from '../../cellar/js/wine.js';
 import { analyze, headline, predict } from '../../cellar/js/taste.js';
+import { windowStatus, windowText, drinkList } from '../../cellar/js/window.js';
+import * as L from '../../cellar/js/label.js';
 
 let failures = 0, passes = 0;
 const ok = (name, cond, extra) => {
@@ -98,6 +100,42 @@ console.log('\ntaste');
   ok('all thumbs up still says something', ups.onlyUps && ups.likes[0].label === 'Tempranillo');
   ok('a grape listed twice counts once', analyze([{ ...wine({ rating: 'up' }), grapes: ['Syrah', 'syrah'] }]).dims.grapes[0].n === 1);
   ok('an empty cellar is fine', analyze([]).rated === 0 && analyze([]).value === 0);
+}
+
+console.log('\nwhen to drink');
+{
+  const st = (from, to) => windowStatus(wine({ drinkFrom: from, drinkTo: to }), 2026);
+  ok('before the window is hold', st(2027, 2035) === 'hold');
+  ok('inside it is ready', st(2020, 2030) === 'ready' && st(2026, 2030) === 'ready');
+  ok('the last two years are drink soon', st(2020, 2027) === 'soon' && st(2020, 2026) === 'soon');
+  ok('just over is past, long over is too old', st(2015, 2025) === 'past' && st(2010, 2015) === 'gone');
+  ok('long-lived wines get longer before being written off', st(1990, 2020) === 'past' && st(2014, 2020) === 'gone');
+  ok('no years is no answer', st(0, 0) === null && st('', '') === null);
+  ok('one end is enough', st(2030, '') === 'hold' && st(2020, '') === 'ready' && st('', 2020) === 'gone');
+  ok('reversed years are put right', (() => { const w = wine({ drinkFrom: 2030, drinkTo: 2024 }); return w.drinkFrom === 2024 && w.drinkTo === 2030; })());
+  ok('years read naturally', windowText({ drinkFrom: 2024, drinkTo: 2030 }) === '2024 to 2030' && windowText({ drinkTo: 2030 }) === 'by 2030');
+  const b = (o) => wine({ purchases: [{ qty: 1 }], ...o });
+  const l = drinkList([b({ name: 'late', drinkFrom: 2032, drinkTo: 2040 }), b({ name: 'early', drinkFrom: 2028, drinkTo: 2040 }), b({ name: 'soon', drinkTo: 2026 }), b({ name: 'none' }), wine({ name: 'drunk', drinkTo: 2026 })], 2026);
+  ok('coming up is in order of when', l.groups.hold.map((w) => w.name).join() === 'early,late');
+  ok('only bottles at home are listed', l.groups.soon.length === 1 && l.unknown.length === 1);
+}
+
+console.log('\nshelf spots and labels');
+{
+  ok('spots are tidied and unique', wine({ spots: ' a1, A1 ,b-2,<x>' }).spots.join() === 'A1,B-2,X');
+  const w = wine({ purchases: [{ qty: 2 }], spots: ['A1', 'A2'] });
+  const one = W.openOne(w, 'A1');
+  ok('opening from a spot frees that spot', one.drunk === 1 && one.spots.join() === 'A2');
+  ok('a stacked spot stays while bottles remain', W.openOne({ ...w, spots: ['A1'] }, 'A1').spots.join() === 'A1');
+  ok('the last bottle frees every spot', W.openOne({ ...w, drunk: 1 }).spots.length === 0);
+  ok('ranges count inclusively and are capped', L.spotRange('a', 1, 24).length === 24 && L.spotRange('a', 1, 24)[23] === 'A24' && L.spotRange('A', 1, 9999).length === 300);
+  ok('bad ranges are empty', !L.spotRange('A', 5, 1).length && !L.spotRange('A', 'x', 3).length);
+  const hash = L.readCode(L.spotUrl('RACK B 7', 'abcdefghijkl'));
+  ok('a printed label scans back', hash === '#/spot/RACK%20B%207/abcdefgh');
+  ok('wine labels scan back', L.readCode(L.wineUrl('xYz1')) === '#/wine/xYz1');
+  ok('other codes are refused', !L.readCode('https://evil.com/cellar#/spot/A1') && !L.readCode('hello') && !L.readCode('https://www.joshcocciardi.com/cellar#/edit/x') && !L.readCode('javascript:alert(1)'));
+  ok('menus need a main', W.menu({ starter: 'soup' }) === null && W.menu({ main: 'lamb' }).main === 'lamb');
+  ok('cleaning still settles', JSON.stringify(W.cleanWine(w)) === JSON.stringify(W.cleanWine(W.cleanWine(w))));
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

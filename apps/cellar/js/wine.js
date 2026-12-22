@@ -1,6 +1,8 @@
 // The wine record: cleaning, stock, prices, matching and filtering.
 // Pure functions with no DOM and no Firebase, so node can test them.
 
+import { spotList } from './label.js';
+
 export const TYPES = [
   { key: 'red', label: 'Red' },
   { key: 'white', label: 'White' },
@@ -59,6 +61,15 @@ export function typeKey(v) {
   return ['sparkling', 'dessert', 'fortified', 'rose', 'orange', 'white', 'red'].find((k) => s.includes(k)) || '';
 }
 
+const year = (v) => { const n = Math.floor(Number(v)); return n >= 1900 && n <= 2150 ? n : null; };
+
+export const COURSES = [['starter', 'To start'], ['main', 'Main'], ['side', 'Alongside'], ['finish', 'To finish']];
+export function menu(m) {
+  const out = { serve: str(m?.serve, 300), why: str(m?.why, 400) };
+  for (const [k] of COURSES) out[k] = str(m?.[k], 200);
+  return out.main ? out : null;
+}
+
 export function purchase(p) {
   return { price: money(p?.price), qty: count(p?.qty), store: str(p?.store, 80), date: /^\d{4}-\d\d-\d\d$/.test(p?.date) ? p.date : '' };
 }
@@ -82,7 +93,13 @@ export function cleanWine(w = {}) {
     rating: w.rating === 'up' || w.rating === 'down' ? w.rating : null,
     purchases: (Array.isArray(w.purchases) ? w.purchases : []).map(purchase),
     drunk: count(w.drunk),
+    drinkFrom: year(w.drinkFrom),
+    drinkTo: year(w.drinkTo),
+    windowBy: w.windowBy === 'you' ? 'you' : 'estimate',
+    spots: spotList(w.spots),
+    menu: menu(w.menu),
   };
+  if (out.drinkFrom && out.drinkTo && out.drinkTo < out.drinkFrom) [out.drinkFrom, out.drinkTo] = [out.drinkTo, out.drinkFrom];
   for (const { key } of TRAITS) out[key] = Math.min(5, count(Math.round(Number(w[key]))));
   return out;
 }
@@ -103,6 +120,21 @@ export function avgPaid(w) {
     sum += p.price * q; n += q;
   }
   return n ? sum / n : null;
+}
+
+// Worth planning a dinner around.
+export const SPECIAL_PRICE = 50;
+export const isSpecial = (w) => (avgPaid(w) ?? 0) >= SPECIAL_PRICE;
+
+// The fields to change when a bottle is opened. `spot` is the shelf it came
+// from, if known. A spot with nothing left in it is freed.
+export function openOne(w, spot = '') {
+  const drunk = (w.drunk || 0) + 1;
+  const left = onHand({ ...w, drunk });
+  let spots = w.spots || [];
+  if (!left) spots = [];
+  else if (spot && spots.length > left) spots = spots.filter((s) => s !== spot);
+  return { drunk, spots };
 }
 
 const FILLER = new Set(['the', 'wine', 'wines', 'winery', 'vineyards', 'vineyard', 'estate', 'cellars', 'chateau', 'domaine', 'bodega', 'bodegas', 'tenuta', 'de', 'di', 'du', 'la', 'le', 'and', 'nv']);
@@ -149,7 +181,7 @@ export function filterWines(wines, { show = 'all', type = '', q = '', sort = 'ne
     if (type && w.type !== type) return false;
     if (!words.length) return true;
     const hay = plain([w.name, w.producer, w.vintage, typeLabel(w.type), w.country, w.region, w.appellation, w.notes,
-      ...w.grapes, ...w.flavors, ...w.purchases.map((p) => p.store)].join(' '));
+      ...w.grapes, ...w.flavors, ...w.spots, ...w.purchases.map((p) => p.store)].join(' '));
     return words.every((t) => hay.includes(t));
   }).sort((a, b) => (SORTS[sort] || SORTS.newest)(a, b) || SORTS.newest(a, b));
 }
