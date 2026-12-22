@@ -38,7 +38,7 @@ shows 9.
 | Part | Where | What it holds |
 |---|---|---|
 | **Rules engine** | `functions/lorekeeper/rules.js`, `srd.js`, `dice.js` | Characters, monsters, checks, saves, attacks, damage, dying, spells, rests, XP, gear, initiative. Pure functions; dice come from `crypto.randomInt` on the server. |
-| **DM tools** | `functions/lorekeeper/tools.js` | The 23 tools the model may call, with strict schemas. Combat turn order and one action per turn are enforced here. |
+| **DM tools** | `functions/lorekeeper/tools.js` | The 23 tools the model may call. Every call is checked against its schema here, not by the API, which allows only 20 strict tools in a request. Combat turn order and one action per turn are enforced here. |
 | **Event log** | `functions/lorekeeper/ledger.js` | Append-only and hash-chained: each event's hash covers the one before it. **Verify the whole log** in the app walks the chain and reports the first event that does not match. |
 | **Wiki** | `functions/lorekeeper/wiki.js` | The campaign's canon as a graph of pages (places, people, factions, items, events, lore, quests) linked with `[[Page]]`. Facts are never deleted, only superseded. Each fact is `party` (the table can read it) or `dm` (stored apart, and logged only as a hash so a later reveal can prove it was decided in advance). |
 | **Model loop** | `functions/lorekeeper/llm.js`, `prompts.js`, `context.js` | The streaming tool loop, the system prompt, and the per-turn context. |
