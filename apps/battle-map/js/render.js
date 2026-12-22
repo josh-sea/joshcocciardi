@@ -540,7 +540,7 @@ export function drawRectPreview(ctx, view, x0, y0, x1, y1, color) {
 /* ---------- export ---------- */
 
 /* Render the whole map into a fresh canvas at px pixels per square. */
-export function renderMapImage(m, px, { grid = true } = {}) {
+export function renderMapImage(m, px, { grid = true, labels = true } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = m.w * px;
   canvas.height = m.h * px;
@@ -548,6 +548,20 @@ export function renderMapImage(m, px, { grid = true } = {}) {
   renderTerrain(ctx, m, px);
   const view = { s: px, ox: 0, oy: 0 };
   if (grid) drawGrid(ctx, m, view, Math.max(1, Math.round(px / 50)), 'rgba(0,0,0,0.32)');
-  drawStructures(ctx, view, m.structures);
+  drawStructures(ctx, view, m.structures, { labels });
+  return canvas;
+}
+
+/* Fit an AI render to the map's shape (stretched so squares line up) and
+ * optionally draw the grid over it. */
+export function fitRenderToMap(image, m, { grid = false } = {}) {
+  const px = Math.max(8, Math.round(Math.max(image.width / m.w, image.height / m.h)));
+  const canvas = document.createElement('canvas');
+  canvas.width = m.w * px;
+  canvas.height = m.h * px;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  if (grid) drawGrid(ctx, m, { s: px, ox: 0, oy: 0 }, Math.max(1, Math.round(px / 50)), 'rgba(0,0,0,0.35)');
   return canvas;
 }

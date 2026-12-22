@@ -33,6 +33,27 @@ finger. Desktop: scroll to zoom, space-drag or right-drag to pan, Ctrl+Z,
 Ctrl+Shift+Z, Delete, Esc, and single-letter tool keys (B F R H T W L V M,
 G for grid, 0 to fit).
 
+## AI render
+
+The sparkle button opens **AI render**. The map is drawn flat (no grid, no
+labels) and sent to a Gemini image model ("Nano Banana") through Firebase
+AI Logic, the same way Recipe Box reaches Gemini, so no API key ships in
+the page. A prompt is written from the map itself: what each colour and
+symbol means, how much of each terrain there is and where, every named
+building, tower and wall, plus the chosen look.
+
+- **View:** Battle map (straight down, same layout, grid can be laid back on
+  top so squares line up) or Aerial view (a three-quarter bird's-eye
+  illustration).
+- **Light** (day, dusk, night), **Season** (summer, autumn, winter),
+  **Quality** (Fast: `gemini-3.1-flash-image`; Best: `gemini-nano-banana-3`)
+  and free text extra details.
+- **Prompt and layout** shows exactly what is sent, with buttons to copy the
+  prompt and save the layout image for use in the Gemini app by hand.
+
+Needs the Firebase project on the Blaze plan with AI Logic's Gemini
+Developer API enabled. Model names live in `js/ai.js`.
+
 ## Files
 
 - `js/terrain.js` the terrain types (append only: the index is saved).
@@ -41,7 +62,9 @@ G for grid, 0 to fit).
 - `js/render.js` drawing: seeded per-square textures into an offscreen
   canvas, redrawn only where squares change; shapes, labels and grid drawn
   as vectors each frame; full-size export.
-- `js/app.js` the page: tools, gestures, dialogs, autosave, export.
+- `js/prompt.js` the render prompt, written from the map (pure, tested).
+- `js/ai.js` the Gemini call through Firebase AI Logic, loaded on demand.
+- `js/app.js` the page: tools, gestures, dialogs, autosave, export, render.
 
 ## Tests
 
@@ -53,6 +76,4 @@ node apps/portfolio/test/battle-map.test.mjs
 
 - Paths and rivers as smooth lines, elevation as its own layer.
 - Doors and windows on buildings and walls; more prefabs.
-- AI pass: send a flat colour version plus a prompt written from the labels
-  to an image model, then lay the grid back on top.
 - Export walls and doors to Universal VTT (`.dd2vtt`) for dynamic lighting.

@@ -34,8 +34,8 @@
     <button id="redoBtn" class="icon-btn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
       <svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>
     </button>
-    <button id="gridBtn" class="icon-btn on" aria-label="Show grid" aria-pressed="true" title="Grid (G)">
-      <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></svg>
+    <button id="renderBtn" class="icon-btn accent" aria-label="AI render" title="AI render">
+      <svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
     </button>
     <button id="exportBtn" class="pill" title="Export an image">Export</button>
   </header>
@@ -47,6 +47,9 @@
       <button id="zoomOut" aria-label="Zoom out">−</button>
       <button id="zoomFit" aria-label="Fit map" title="Fit map (0)">
         <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+      <button id="gridBtn" class="on" aria-label="Show grid" aria-pressed="true" title="Grid (G)">
+        <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></svg>
       </button>
     </div>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -125,6 +128,50 @@
     <label class="check"><input type="checkbox" id="exportGrid" checked> Draw the grid</label>
     <p class="note" id="exportInfo"></p>
     <button type="button" id="doExport" class="pill wide">Save image</button>
+  </form>
+</dialog>
+
+<dialog id="renderDlg" class="sheet">
+  <form method="dialog" class="sheet-body">
+    <div class="sheet-head">
+      <h2>AI render</h2>
+      <button class="icon-btn" value="close" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="render-view" id="renderView">
+      <img id="renderImg" alt="">
+      <div class="render-empty" id="renderEmpty">Your map goes to Gemini as a layout, with a prompt written from its terrain and buildings. Pick a look and tap Render.</div>
+      <div class="render-busy" id="renderBusy" hidden><span class="spinner"></span><span id="renderBusyText">Painting your map…</span></div>
+    </div>
+    <p class="note error" id="renderError" hidden></p>
+    <div class="row wrap actions">
+      <button type="button" id="doRender" class="pill">Render</button>
+      <button type="button" id="saveRender" class="pill ghost" hidden>Save image</button>
+      <label class="check" id="renderGridWrap" hidden><input type="checkbox" id="renderGrid"> Grid on top</label>
+    </div>
+
+
+    <div class="opt-row"><span class="opt-label">View</span><div class="chips" id="rStyle"></div></div>
+    <div class="opt-row"><span class="opt-label">Light</span><div class="chips" id="rTime"></div></div>
+    <div class="opt-row"><span class="opt-label">Season</span><div class="chips" id="rSeason"></div></div>
+    <div class="opt-row"><span class="opt-label">Quality</span><div class="chips" id="rQuality"></div></div>
+    <label class="field">
+      <span>Extra details (optional)</span>
+      <input id="rNotes" maxlength="300" autocomplete="off" placeholder="smoke from chimneys, light rain, a market in the square">
+    </label>
+
+    <details class="prompt-box">
+      <summary>Prompt and layout</summary>
+      <p class="note">This is exactly what is sent. You can also copy it into the Gemini app with the layout image.</p>
+      <textarea id="rPrompt" readonly rows="8"></textarea>
+      <div class="row wrap">
+        <button type="button" id="copyPrompt" class="pill ghost">Copy prompt</button>
+        <button type="button" id="saveLayout" class="pill ghost">Save layout image</button>
+      </div>
+    </details>
+    <p class="note">Uses Gemini image models (Nano Banana). Results vary, and things can shift a little from your layout. Renders are not saved with the map, so save the ones you like.</p>
   </form>
 </dialog>
 
