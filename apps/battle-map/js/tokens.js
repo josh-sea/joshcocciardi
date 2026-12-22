@@ -9,7 +9,7 @@
  * straight one, the usual fifth-edition grid rule.
  */
 
-import { movementFor } from './terrain.js';
+import { TERRAINS, movementFor } from './terrain.js';
 
 export const FEET = 5;
 export const SIDES = ['hero', 'foe', 'npc'];
@@ -347,4 +347,81 @@ export function pathNotes(m, path) {
     if (note && !out.includes(note)) out.push(note);
   }
   return out;
+}
+
+/* ---------- distance and sight between tokens ---------- */
+
+/* Feet between two {x, y, size} footprints: 5 when they touch, 0 when they
+ * overlap. */
+export function feetBetween(a, b) {
+  const gap = (p, ps, q, qs) => Math.max(q - (p + ps) + 1, p - (q + qs) + 1, 0);
+  return Math.max(gap(a.x, a.size, b.x, b.size), gap(a.y, a.size, b.y, b.size)) * FEET;
+}
+
+function circleHit(s, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+  const t = len2 ? Math.max(0, Math.min(1, ((s.x - ax) * dx + (s.y - ay) * dy) / len2)) : 0;
+  return Math.hypot(ax + t * dx - s.x, ay + t * dy - s.y) < s.r - 0.05;
+}
+function solidHolds(s, x, y) {
+  return s.kind === 'building' ? x > s.x && x < s.x + s.w && y > s.y && y < s.y + s.h : Math.hypot(x - s.x, y - s.y) < s.r - 0.05;
+}
+function solidHit(s, ax, ay, bx, by) {
+  if (s.kind === 'tower') return circleHit(s, ax, ay, bx, by);
+  const x0 = s.x + 0.01, y0 = s.y + 0.01, x1 = s.x + s.w - 0.01, y1 = s.y + s.h - 0.01;
+  return segmentsTouch(ax, ay, bx, by, x0, y0, x1, y1) || segmentsTouch(ax, ay, bx, by, x1, y0, x0, y1);
+}
+
+const SPOTS = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]];
+
+/* Can a see b? Walls block. Buildings and towers block, except between two
+ * tokens inside the same one, or across a doorway when they are next to each
+ * other. One clear line from anywhere in one to anywhere in the other is
+ * enough. cover is true when forest stands between them, or the target is
+ * in it, and they are not adjacent. */
+export function sightline(m, a, b) {
+  const adjacent = feetBetween(a, b) <= FEET;
+  const walls = m.structures.filter((s) => s.kind === 'wall');
+  const solids = m.structures.filter((s) => s.kind === 'building' || s.kind === 'tower');
+  const open = (ax, ay, bx, by) => {
+    if (walls.some((s) => segmentsTouch(ax, ay, bx, by, s.x1, s.y1, s.x2, s.y2))) return false;
+    return !solids.some((s) => {
+      const inA = solidHolds(s, ax, ay), inB = solidHolds(s, bx, by);
+      if (inA && inB) return false;
+      if (inA !== inB) return !(adjacent && s.kind === 'building');
+      return solidHit(s, ax, ay, bx, by);
+    });
+  };
+  const spots = (t) => {
+    const out = [];
+    for (let j = 0; j < t.size; j++) for (let i = 0; i < t.size; i++) for (const [u, v] of SPOTS) out.push([t.x + i + u, t.y + j + v]);
+    return out;
+  };
+  const from = spots(a), to = spots(b);
+  const clear = from.some(([ax, ay]) => to.some(([bx, by]) => open(ax, ay, bx, by)));
+  let cover = false;
+  if (clear && !adjacent) {
+    const mid = (t) => [Math.floor(t.x + (t.size - 1) / 2), Math.floor(t.y + (t.size - 1) / 2)];
+    const [ax, ay] = mid(a), [bx, by] = mid(b);
+    const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+    for (let i = 1; i <= n && !cover; i++) {
+      const x = Math.round(ax + ((bx - ax) * i) / n), y = Math.round(ay + ((by - ay) * i) / n);
+      const id = m.cells[y * m.w + x];
+      cover = TERRAINS[id] && TERRAINS[id].key === 'forest';
+    }
+  }
+  return { clear, cover: !!cover };
+}
+
+/* ---------- square names ---------- */
+
+/* Columns are letters and rows are numbers from 1: (0, 0) is A1. */
+export const squareName = (x, y) => `${letters(x)}${y + 1}`;
+export function parseSquare(m, name) {
+  const p = /^\s*([A-Za-z]{1,2})\s*(\d{1,3})\s*$/.exec(String(name || ''));
+  if (!p) return null;
+  let x = 0;
+  for (const c of p[1].toUpperCase()) x = x * 26 + c.charCodeAt(0) - 64;
+  const at = { x: x - 1, y: Number(p[2]) - 1 };
+  return at.x < m.w && at.y >= 0 && at.y < m.h ? at : null;
 }

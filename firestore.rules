@@ -1392,6 +1392,7 @@ service cloud.firestore {
       match /actors/{id} { allow read: if lkMember(cid); allow write: if false; }
       match /events/{id} { allow read: if lkMember(cid); allow write: if false; }
       match /wiki/{slug} { allow read: if lkMember(cid); allow write: if false; }
+      match /maps/{id} { allow read: if lkMember(cid); allow write: if false; }
       match /{other}/{id} { allow read, write: if false; }
     }
     match /lk_codes/{code} { allow read, write: if false; }

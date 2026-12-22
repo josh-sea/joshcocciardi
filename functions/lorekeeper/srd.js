@@ -67,6 +67,13 @@ const WEAPONS = {
   longbow: { name: 'Longbow', damage: '1d8', type: 'piercing', props: ['ranged', 'heavy', 'two_handed'], simple: false },
 };
 
+// Normal and long range in feet, used when there is a battle map. Past the
+// normal range an attack has disadvantage; past the long one it cannot be made.
+const RANGES = {
+  dagger: [20, 60], handaxe: [20, 60], spear: [20, 60], javelin: [30, 120], sling: [30, 120],
+  light_crossbow: [80, 320], shortbow: [80, 320], longbow: [150, 600],
+};
+
 // base AC, whether Dexterity adds, and the cap on it.
 const ARMOR = {
   none: { name: 'No armour', base: 10, dex: true, maxDex: null },
@@ -85,16 +92,16 @@ const ARMOR = {
 // `scale` is extra dice per slot above the spell's level; cantrips scale with
 // character level at 5, 11 and 17.
 const SPELLS = {
-  fire_bolt: { name: 'Fire Bolt', level: 0, kind: 'attack', dice: '1d10', type: 'fire', classes: ['wizard'] },
-  ray_of_frost: { name: 'Ray of Frost', level: 0, kind: 'attack', dice: '1d8', type: 'cold', classes: ['wizard'] },
-  sacred_flame: { name: 'Sacred Flame', level: 0, kind: 'save', save: 'dex', dice: '1d8', type: 'radiant', half: false, classes: ['cleric'] },
-  magic_missile: { name: 'Magic Missile', level: 1, kind: 'auto', dice: '1d4+1', darts: 3, type: 'force', scale: 'dart', classes: ['wizard'] },
-  burning_hands: { name: 'Burning Hands', level: 1, kind: 'save', save: 'dex', dice: '3d6', type: 'fire', half: true, scale: '1d6', classes: ['wizard'] },
-  guiding_bolt: { name: 'Guiding Bolt', level: 1, kind: 'attack', dice: '4d6', type: 'radiant', scale: '1d6', classes: ['cleric'] },
-  cure_wounds: { name: 'Cure Wounds', level: 1, kind: 'heal', dice: '1d8', addMod: true, scale: '1d8', classes: ['cleric'] },
-  healing_word: { name: 'Healing Word', level: 1, kind: 'heal', dice: '1d4', addMod: true, scale: '1d4', classes: ['cleric'] },
-  shatter: { name: 'Shatter', level: 2, kind: 'save', save: 'con', dice: '3d8', type: 'thunder', half: true, scale: '1d8', classes: ['wizard'] },
-  inflict_wounds: { name: 'Inflict Wounds', level: 1, kind: 'attack', melee: true, dice: '3d10', type: 'necrotic', scale: '1d10', classes: ['cleric'] },
+  fire_bolt: { name: 'Fire Bolt', level: 0, range: 120, kind: 'attack', dice: '1d10', type: 'fire', classes: ['wizard'] },
+  ray_of_frost: { name: 'Ray of Frost', level: 0, range: 60, kind: 'attack', dice: '1d8', type: 'cold', classes: ['wizard'] },
+  sacred_flame: { name: 'Sacred Flame', level: 0, range: 60, kind: 'save', save: 'dex', dice: '1d8', type: 'radiant', half: false, classes: ['cleric'] },
+  magic_missile: { name: 'Magic Missile', level: 1, range: 120, kind: 'auto', dice: '1d4+1', darts: 3, type: 'force', scale: 'dart', classes: ['wizard'] },
+  burning_hands: { name: 'Burning Hands', level: 1, range: 15, kind: 'save', save: 'dex', dice: '3d6', type: 'fire', half: true, scale: '1d6', classes: ['wizard'] },
+  guiding_bolt: { name: 'Guiding Bolt', level: 1, range: 120, kind: 'attack', dice: '4d6', type: 'radiant', scale: '1d6', classes: ['cleric'] },
+  cure_wounds: { name: 'Cure Wounds', level: 1, range: 5, kind: 'heal', dice: '1d8', addMod: true, scale: '1d8', classes: ['cleric'] },
+  healing_word: { name: 'Healing Word', level: 1, range: 60, kind: 'heal', dice: '1d4', addMod: true, scale: '1d4', classes: ['cleric'] },
+  shatter: { name: 'Shatter', level: 2, range: 60, spread: 20, kind: 'save', save: 'con', dice: '3d8', type: 'thunder', half: true, scale: '1d8', classes: ['wizard'] },
+  inflict_wounds: { name: 'Inflict Wounds', level: 1, range: 5, kind: 'attack', melee: true, dice: '3d10', type: 'necrotic', scale: '1d10', classes: ['cleric'] },
 };
 
 // Full-caster slots by level (wizard and cleric share the table). Index is
@@ -155,22 +162,22 @@ const DAMAGE_TYPES = [
 // Creatures the model can bring on stage. Their numbers come from here, never
 // from the model. hp is the dice; spawning rolls it.
 const MONSTERS = {
-  commoner: { name: 'Commoner', cr: 0, xp: 10, ac: 10, hp: '1d8', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, attacks: [{ key: 'club', name: 'Club', toHit: 2, damage: '1d4', type: 'bludgeoning' }] },
-  giant_rat: { name: 'Giant rat', cr: 0.125, xp: 25, ac: 12, hp: '2d6', abilities: { str: 7, dex: 15, con: 11, int: 2, wis: 10, cha: 4 }, attacks: [{ key: 'bite', name: 'Bite', toHit: 4, damage: '1d4+2', type: 'piercing' }] },
-  kobold: { name: 'Kobold', cr: 0.125, xp: 25, ac: 12, hp: '2d6-2', abilities: { str: 7, dex: 15, con: 9, int: 8, wis: 7, cha: 8 }, attacks: [{ key: 'dagger', name: 'Dagger', toHit: 4, damage: '1d4+2', type: 'piercing' }, { key: 'sling', name: 'Sling', toHit: 4, damage: '1d4+2', type: 'bludgeoning', ranged: true }] },
-  bandit: { name: 'Bandit', cr: 0.125, xp: 25, ac: 12, hp: '2d8+2', abilities: { str: 11, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, attacks: [{ key: 'scimitar', name: 'Scimitar', toHit: 3, damage: '1d6+1', type: 'slashing' }, { key: 'light_crossbow', name: 'Light crossbow', toHit: 3, damage: '1d8+1', type: 'piercing', ranged: true }] },
-  guard: { name: 'Guard', cr: 0.125, xp: 25, ac: 16, hp: '2d8+2', abilities: { str: 13, dex: 12, con: 12, int: 10, wis: 11, cha: 10 }, attacks: [{ key: 'spear', name: 'Spear', toHit: 3, damage: '1d6+1', type: 'piercing' }] },
-  goblin: { name: 'Goblin', cr: 0.25, xp: 50, ac: 15, hp: '2d6', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 }, attacks: [{ key: 'scimitar', name: 'Scimitar', toHit: 4, damage: '1d6+2', type: 'slashing' }, { key: 'shortbow', name: 'Shortbow', toHit: 4, damage: '1d6+2', type: 'piercing', ranged: true }] },
-  wolf: { name: 'Wolf', cr: 0.25, xp: 50, ac: 13, hp: '2d8+2', abilities: { str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6 }, attacks: [{ key: 'bite', name: 'Bite', toHit: 4, damage: '2d4+2', type: 'piercing' }] },
-  skeleton: { name: 'Skeleton', cr: 0.25, xp: 50, ac: 13, hp: '2d8+4', abilities: { str: 10, dex: 14, con: 15, int: 6, wis: 8, cha: 5 }, attacks: [{ key: 'shortsword', name: 'Shortsword', toHit: 4, damage: '1d6+2', type: 'piercing' }, { key: 'shortbow', name: 'Shortbow', toHit: 4, damage: '1d6+2', type: 'piercing', ranged: true }], vulnerable: ['bludgeoning'], immune: ['poison'] },
-  zombie: { name: 'Zombie', cr: 0.25, xp: 50, ac: 8, hp: '3d8+9', abilities: { str: 13, dex: 6, con: 16, int: 3, wis: 6, cha: 5 }, attacks: [{ key: 'slam', name: 'Slam', toHit: 3, damage: '1d6+1', type: 'bludgeoning' }], immune: ['poison'] },
-  orc: { name: 'Orc', cr: 0.5, xp: 100, ac: 13, hp: '2d8+6', abilities: { str: 16, dex: 12, con: 16, int: 7, wis: 11, cha: 10 }, attacks: [{ key: 'greataxe', name: 'Greataxe', toHit: 5, damage: '1d12+3', type: 'slashing' }, { key: 'javelin', name: 'Javelin', toHit: 5, damage: '1d6+3', type: 'piercing', ranged: true }] },
-  bandit_captain: { name: 'Bandit captain', cr: 2, xp: 450, ac: 15, hp: '10d8+20', abilities: { str: 15, dex: 16, con: 14, int: 14, wis: 11, cha: 14 }, attacks: [{ key: 'scimitar', name: 'Scimitar', toHit: 5, damage: '1d6+3', type: 'slashing' }, { key: 'dagger', name: 'Dagger', toHit: 5, damage: '1d4+3', type: 'piercing' }] },
-  ogre: { name: 'Ogre', cr: 2, xp: 450, ac: 11, hp: '7d10+21', abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 }, attacks: [{ key: 'greatclub', name: 'Greatclub', toHit: 6, damage: '2d8+4', type: 'bludgeoning' }] },
+  commoner: { name: 'Commoner', cr: 0, xp: 10, ac: 10, speed: 30, hp: '1d8', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, attacks: [{ key: 'club', name: 'Club', toHit: 2, damage: '1d4', type: 'bludgeoning' }] },
+  giant_rat: { name: 'Giant rat', cr: 0.125, xp: 25, ac: 12, speed: 30, hp: '2d6', abilities: { str: 7, dex: 15, con: 11, int: 2, wis: 10, cha: 4 }, attacks: [{ key: 'bite', name: 'Bite', toHit: 4, damage: '1d4+2', type: 'piercing' }] },
+  kobold: { name: 'Kobold', cr: 0.125, xp: 25, ac: 12, speed: 30, hp: '2d6-2', abilities: { str: 7, dex: 15, con: 9, int: 8, wis: 7, cha: 8 }, attacks: [{ key: 'dagger', name: 'Dagger', toHit: 4, damage: '1d4+2', type: 'piercing' }, { key: 'sling', name: 'Sling', toHit: 4, damage: '1d4+2', type: 'bludgeoning', ranged: true }] },
+  bandit: { name: 'Bandit', cr: 0.125, xp: 25, ac: 12, speed: 30, hp: '2d8+2', abilities: { str: 11, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, attacks: [{ key: 'scimitar', name: 'Scimitar', toHit: 3, damage: '1d6+1', type: 'slashing' }, { key: 'light_crossbow', name: 'Light crossbow', toHit: 3, damage: '1d8+1', type: 'piercing', ranged: true }] },
+  guard: { name: 'Guard', cr: 0.125, xp: 25, ac: 16, speed: 30, hp: '2d8+2', abilities: { str: 13, dex: 12, con: 12, int: 10, wis: 11, cha: 10 }, attacks: [{ key: 'spear', name: 'Spear', toHit: 3, damage: '1d6+1', type: 'piercing' }] },
+  goblin: { name: 'Goblin', cr: 0.25, xp: 50, ac: 15, speed: 30, hp: '2d6', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 }, attacks: [{ key: 'scimitar', name: 'Scimitar', toHit: 4, damage: '1d6+2', type: 'slashing' }, { key: 'shortbow', name: 'Shortbow', toHit: 4, damage: '1d6+2', type: 'piercing', ranged: true }] },
+  wolf: { name: 'Wolf', cr: 0.25, xp: 50, ac: 13, speed: 40, hp: '2d8+2', abilities: { str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6 }, attacks: [{ key: 'bite', name: 'Bite', toHit: 4, damage: '2d4+2', type: 'piercing' }] },
+  skeleton: { name: 'Skeleton', cr: 0.25, xp: 50, ac: 13, speed: 30, hp: '2d8+4', abilities: { str: 10, dex: 14, con: 15, int: 6, wis: 8, cha: 5 }, attacks: [{ key: 'shortsword', name: 'Shortsword', toHit: 4, damage: '1d6+2', type: 'piercing' }, { key: 'shortbow', name: 'Shortbow', toHit: 4, damage: '1d6+2', type: 'piercing', ranged: true }], vulnerable: ['bludgeoning'], immune: ['poison'] },
+  zombie: { name: 'Zombie', cr: 0.25, xp: 50, ac: 8, speed: 20, hp: '3d8+9', abilities: { str: 13, dex: 6, con: 16, int: 3, wis: 6, cha: 5 }, attacks: [{ key: 'slam', name: 'Slam', toHit: 3, damage: '1d6+1', type: 'bludgeoning' }], immune: ['poison'] },
+  orc: { name: 'Orc', cr: 0.5, xp: 100, ac: 13, speed: 30, hp: '2d8+6', abilities: { str: 16, dex: 12, con: 16, int: 7, wis: 11, cha: 10 }, attacks: [{ key: 'greataxe', name: 'Greataxe', toHit: 5, damage: '1d12+3', type: 'slashing' }, { key: 'javelin', name: 'Javelin', toHit: 5, damage: '1d6+3', type: 'piercing', ranged: true }] },
+  bandit_captain: { name: 'Bandit captain', cr: 2, xp: 450, ac: 15, speed: 30, hp: '10d8+20', abilities: { str: 15, dex: 16, con: 14, int: 14, wis: 11, cha: 14 }, attacks: [{ key: 'scimitar', name: 'Scimitar', toHit: 5, damage: '1d6+3', type: 'slashing' }, { key: 'dagger', name: 'Dagger', toHit: 5, damage: '1d4+3', type: 'piercing' }] },
+  ogre: { name: 'Ogre', cr: 2, xp: 450, ac: 11, speed: 40, size: 2, hp: '7d10+21', abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 }, attacks: [{ key: 'greatclub', name: 'Greatclub', toHit: 6, damage: '2d8+4', type: 'bludgeoning' }] },
 };
 
 module.exports = {
   ABILITIES, ABILITY_NAMES, SKILLS, STANDARD_ARRAY, PROFICIENCY, XP_FOR_LEVEL, MAX_LEVEL,
-  RACES, WEAPONS, ARMOR, SPELLS, FULL_CASTER_SLOTS, CLASSES, STARTING_GEAR, STARTING_GOLD,
+  RACES, WEAPONS, RANGES, ARMOR, SPELLS, FULL_CASTER_SLOTS, CLASSES, STARTING_GEAR, STARTING_GOLD,
   CONDITIONS, DAMAGE_TYPES, MONSTERS,
 };

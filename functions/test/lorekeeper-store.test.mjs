@@ -102,6 +102,40 @@ await rejects('commit after the log moved is refused', S.commitTurn(CID, stale.w
 await S.campaignRef(CID).update({ headSeq: camp.headSeq });
 ok('a refused commit wrote no events', (await S.allEvents(CID)).length === events.length);
 
+console.log('the map:');
+const B = require('../lorekeeper/board');
+const M = require('../lorekeeper/battlemap/map');
+await S.campaignRef(CID).update({ lock: null, combat: null });
+const change = (uid, fn) => S.boardChange(CID, { uid, World: T.World }, fn);
+const laid = await change('u1', (w) => {
+  const id = w.nextId('map');
+  const map = B.cleanMap(M.serialize(M.createMap(20, 12, 0, 'Mill Ford')));
+  w.maps[id] = { id, name: map.name, map, place: null, addedAt: 1 };
+  B.showMap(w, id);
+  w.log('board', 'A map is laid on the table: Mill Ford.', { map: id });
+  return id;
+});
+const mapDoc = (await S.sub(CID, 'maps').doc(laid.result).get()).data();
+ok('the map is stored', laid.ok && mapDoc.map.format === 'battle-map');
+const before = (await S.campaignRef(CID).get()).data();
+ok('with a token for Bram on the campaign', !!before.board.tokens.p1 && before.board.mapId === laid.result);
+const walked = await change('u1', (w) => B.drag(w, w.actors.p1, 2, 2));
+const after = (await S.campaignRef(CID).get()).data();
+ok('a walk is saved with its trail and no event', walked.ok && after.board.tokens.p1.x === 2 && !!after.board.trail.p1 && after.headSeq === before.headSeq);
+await rejects('a refused move saves nothing', change('u1', (w) => B.drag(w, w.actors.p1, 99, 2)), /off the map/);
+await S.campaignRef(CID).update({ lock: { uid: 'u1', turnId: 't4', until: Date.now() + 60000 } });
+ok('no moves while the DM resolves a turn', (await change('u1', (w) => B.drag(w, w.actors.p1, 3, 3))).reason === 'busy');
+const t4data = await S.loadWorldData(CID);
+const w4 = new T.World({ ...t4data, rng: dice.seededRng(1), uid: 'u1', turnId: 't4' });
+B.flushTrail(w4);
+T.dispatch(w4, 'move_token', { actor: 'Bram', square: 'F3', toward: null, within_feet: null, dash: false });
+await S.commitTurn(CID, w4, { turnId: 't4' });
+const done = (await S.campaignRef(CID).get()).data();
+ok('a turn saves the board and clears the trail', done.board.tokens.p1.x === 5 && Object.keys(done.board.trail).length === 0);
+ok('the chain still holds', L.verify(await S.allEvents(CID)).ok);
+await change('u1', (w) => { B.hideMap(w); delete w.maps[laid.result]; });
+ok('a deleted map is gone', !(await S.sub(CID, 'maps').doc(laid.result).get()).exists && (await S.campaignRef(CID).get()).data().board === null);
+
 console.log('tamper:');
 const victim = events.find((e) => e.type === 'check');
 await S.sub(CID, 'events').doc(L.docId(victim.seq)).update({ summary: victim.summary.replace(/\d+/, '20') });

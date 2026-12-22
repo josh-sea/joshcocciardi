@@ -177,6 +177,10 @@ run "Test Crowd Cannon" -- node apps/portfolio/test/crowd-cannon.test.mjs
 # loop against a fake Claude API runs after the functions install below.
 run "Test Lorekeeper engine" -- node functions/test/lorekeeper-pure.test.mjs
 
+# Lorekeeper's battle map: seating, walking, range, sight and cover, and
+# that the engine's copy of Battle Map's code matches the original.
+run "Test Lorekeeper maps" -- node functions/test/lorekeeper-board.test.mjs
+
 # Face Bubbles: the round, shared seeds, face smoothing, rooms and
 # rankings. Plain modules, no install needed. The database rules
 # behind rooms with friends have an emulator suite CI does not run;

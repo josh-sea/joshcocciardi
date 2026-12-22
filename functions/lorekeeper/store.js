@@ -10,6 +10,8 @@
 //     /npcs/{id}                     creatures' full sheets (no client read:
 //                                    players see only `public.creatures`)
 //     /events/{seq}                  the hash-chained log (members may read)
+//     /maps/{id}                     drawn battle maps (members may read); who
+//                                    stands where is `board` on the campaign
 //     /wiki/{slug}                   party-visible facts (members may read)
 //     /wiki_dm/{slug}                DM-only facts (no client read)
 //     /spend/{day}                   API spend per day, for the budget
@@ -48,13 +50,14 @@ const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
    wiki is hundreds of short pages at most, and reading it whole keeps the
    graph walk in memory. */
 const loadWorldData = async (cid) => {
-  const [camp, pcs, npcs, wiki, wikiDm, recent] = await Promise.all([
+  const [camp, pcs, npcs, wiki, wikiDm, recent, mapDocs] = await Promise.all([
     campaignRef(cid).get(),
     sub(cid, 'actors').get(),
     sub(cid, 'npcs').get(),
     sub(cid, 'wiki').get(),
     sub(cid, 'wiki_dm').get(),
     sub(cid, 'events').orderBy('seq', 'desc').limit(40).get(),
+    sub(cid, 'maps').get(),
   ]);
   if (!camp.exists) return null;
   const actors = {};
@@ -65,7 +68,8 @@ const loadWorldData = async (cid) => {
   const pages = {};
   for (const slug of new Set([...Object.keys(party), ...Object.keys(dm)])) pages[slug] = W.merge(party[slug], dm[slug]);
   const events = recent.docs.map((d) => d.data()).reverse();
-  return { campaign: { id: cid, ...camp.data() }, actors, pages, events };
+  const maps = Object.fromEntries(mapDocs.docs.map((d) => [d.id, d.data()]));
+  return { campaign: { id: cid, ...camp.data() }, actors, pages, events, maps };
 };
 
 const status = (a) => {
@@ -109,10 +113,13 @@ const commitTurn = async (cid, world, { turnId }) => {
       if (dm) tx.set(sub(cid, 'wiki_dm').doc(slug), dm); else tx.delete(sub(cid, 'wiki_dm').doc(slug));
     }
 
+    for (const id of world.dirtyMaps) tx.update(sub(cid, 'maps').doc(id), { place: world.maps[id].place });
+
     const recentPages = [...new Set([...world.dirtyPages, ...(cur.recentPages || [])])].slice(0, 8);
     tx.update(ref, {
       scene: world.campaign.scene,
       combat: world.campaign.combat ? JSON.parse(JSON.stringify(world.campaign.combat)) : null,
+      board: world.campaign.board ? JSON.parse(JSON.stringify(world.campaign.board)) : null,
       idCounter: world.counter,
       headSeq: sealed.headSeq,
       headHash: sealed.headHash,
@@ -131,6 +138,36 @@ const turnOfName = (world) => {
   if (!c) return null;
   const a = world.actors[c.order[c.turn].id];
   return a ? { id: a.id, name: a.name, kind: a.kind, ownerUid: a.ownerUid || null } : null;
+};
+
+/* A change to the board between turns (a player walking, the owner laying out
+   a map): no model, one short transaction. Refused while a turn is running,
+   because that turn has already read where everyone stands. fn gets a World
+   and may log events, which are sealed onto the chain like any other. */
+const boardChange = async (cid, { uid, World, now = Date.now() }, fn) => {
+  const ref = campaignRef(cid);
+  return db().runTransaction(async (tx) => {
+    const [snap, pcs, npcs, mapDocs] = await Promise.all([tx.get(ref), tx.get(sub(cid, 'actors')), tx.get(sub(cid, 'npcs')), tx.get(sub(cid, 'maps'))]);
+    if (!snap.exists) return { ok: false, reason: 'not-found' };
+    const cur = snap.data();
+    if (cur.lock && cur.lock.until > now) return { ok: false, reason: 'busy' };
+    const actors = Object.fromEntries([...pcs.docs, ...npcs.docs].map((d) => [d.id, d.data()]));
+    const maps = Object.fromEntries(mapDocs.docs.map((d) => [d.id, d.data()]));
+    const had = new Set(Object.keys(maps));
+    const world = new World({ campaign: { id: cid, ...cur }, actors, pages: {}, maps, uid });
+    const result = fn(world);
+    const sealed = ledger.seal(world.events, { headSeq: cur.headSeq || 0, headHash: cur.headHash || ledger.GENESIS });
+    for (const e of sealed.events) tx.set(sub(cid, 'events').doc(ledger.docId(e.seq)), e);
+    for (const id of Object.keys(maps)) if (!had.has(id)) tx.set(sub(cid, 'maps').doc(id), maps[id]);
+    for (const id of world.dirtyMaps) if (had.has(id) && maps[id]) tx.update(sub(cid, 'maps').doc(id), { place: maps[id].place });
+    for (const id of had) if (!maps[id]) tx.delete(sub(cid, 'maps').doc(id));
+    tx.update(ref, {
+      board: world.campaign.board ? JSON.parse(JSON.stringify(world.campaign.board)) : null,
+      combat: world.campaign.combat ? JSON.parse(JSON.stringify(world.campaign.combat)) : null,
+      idCounter: world.counter, headSeq: sealed.headSeq, headHash: sealed.headHash, updatedAt: now,
+    });
+    return { ok: true, result };
+  });
 };
 
 const LOCK_MS = 5 * 60 * 1000;
@@ -169,6 +206,6 @@ const allEvents = async (cid) => {
 };
 
 module.exports = {
-  db, rtdb, campaignRef, sub, liveRef, readApiKey, loadWorldData, commitTurn, acquireLock, releaseLock,
+  db, rtdb, campaignRef, sub, liveRef, readApiKey, loadWorldData, commitTurn, boardChange, acquireLock, releaseLock,
   addSpend, spentToday, allEvents, publicCreatures, dayKey, FieldValue, status,
 };
