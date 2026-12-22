@@ -34,8 +34,8 @@ button { cursor: pointer; }
 #nav a[aria-current] { background: rgb(255 255 255 / .14); }
 main { max-width: 60rem; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
 @media (max-width: 640px) {
-  #nav { position: fixed; z-index: 5; inset: auto 0 0; background: var(--glass); display: grid; grid-template-columns: 1fr 1.3fr 1fr; align-items: center;
-    padding: .5rem .75rem calc(.5rem + env(safe-area-inset-bottom)); }
+  #nav { position: fixed; z-index: 5; inset: auto 0 0; background: var(--glass); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+    padding: .5rem .5rem calc(.5rem + env(safe-area-inset-bottom)); }
   #nav a { text-align: center; padding: .65rem .25rem; }
   #nav .nav-add, #nav .nav-add[aria-current] { background: var(--on-glass); color: #1d3a2f; font-weight: 600; }
   main { padding-bottom: 7rem; }
@@ -120,6 +120,26 @@ a.chart-row:hover { background: var(--track); } .chart-row > :first-child { over
 .bars { display: flex; gap: 2px; height: 12px; } .bars i { height: 100%; border-radius: 0 4px 4px 0; } .bars i:not(:last-child) { border-radius: 0; }
 .b-up { background: var(--wine); } .b-down { background: var(--down); }
 .legend { display: flex; gap: 1.25rem; font-size: .875rem; } .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: .4rem; vertical-align: -1px; }
+
+/* When to drink: always a word beside the colour */
+.st-hold { --s: #2f74b5; } .st-ready { --s: #2f8a4e; } .st-soon { --s: #d08a12; } .st-past { --s: #c2452d; } .st-gone { --s: #7b7f7c; }
+.badge, .mark { display: inline-flex; align-items: center; } .badge { gap: .4rem; font-size: .875rem; font-weight: 500; margin-top: .2rem; }
+.badge::before, .mark::before { content: ''; width: .75em; height: .75em; border-radius: 3px; background: var(--s); } .mark { margin-right: .5rem; }
+.window { border-radius: 10px; padding: .9rem 1rem; display: grid; gap: .2rem; border: 2px solid var(--s); background: color-mix(in srgb, var(--s) 12%, var(--card)); } .window strong { font: 400 1.25rem/1.2 var(--serif); }
+.window.big { padding: 1.4rem 1rem; } .window.big strong { font-size: 2rem; }
+.drink { gap: 2rem; } .drink section { display: grid; gap: .5rem; } .spot { max-width: 34rem; gap: 1.5rem; }
+.menu { margin: 0; display: grid; gap: .15rem; } .menu dt { color: var(--soft); font-size: .875rem; } .menu dd { margin: 0 0 .6rem; }
+.btn:disabled { opacity: .6; cursor: default; }
+fieldset.three { grid-template-columns: 1.4fr 1fr 1fr; max-width: 28rem; }
+.scan { display: grid; gap: 1rem; justify-items: center; text-align: center; } .finder { width: min(100%, 26rem); aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: #000; } .finder video { width: 100%; height: 100%; object-fit: cover; }
+
+/* Avery 5160: letter, three columns of ten, 2 5/8 by 1 inch */
+#sheets { overflow-x: auto; }
+.sheet { width: 8.5in; height: 11in; padding: .5in .1875in; background: #fff; color: #000; display: grid; grid-template-columns: repeat(3, 2.625in); grid-auto-rows: 1in; column-gap: .125in; align-content: start; margin-bottom: 1rem; }
+.label { display: flex; align-items: center; gap: .08in; padding: .06in .1in; overflow: hidden; } .label svg { width: .88in; height: .88in; flex: none; } .label div { min-width: 0; display: grid; gap: .02in; }
+.label b { font: 400 10.5pt/1.15 var(--serif); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .label .spotname { font: 700 20pt/1.1 Figtree, sans-serif; } .label span { font-size: 8pt; line-height: 1.2; }
+@page { size: letter; margin: 0; }
+@media print { #top, #nav, #toast, .noprint { display: none !important; } body { background: #fff; } main { padding: 0; margin: 0; max-width: none; } .stack { display: block; } #sheets { overflow: visible; } .sheet { margin: 0; break-after: page; } .sheet:last-child { break-after: auto; } }
 
 #toast { position: fixed; z-index: 9; left: 50%; top: calc(4.6rem + env(safe-area-inset-top)); pointer-events: none; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem);
   background: var(--ink); color: var(--bg); padding: .7rem 1rem; border-radius: 8px; visibility: hidden; opacity: 0; transition: opacity .2s; }
