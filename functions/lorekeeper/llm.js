@@ -56,7 +56,10 @@ const describeError = (e) => {
   if (e instanceof Anthropic.AuthenticationError) return 'The Anthropic API key was rejected. The campaign owner can update it in settings.';
   if (e instanceof Anthropic.PermissionDeniedError) return 'The API key is not allowed to use this model.';
   if (e instanceof Anthropic.RateLimitError) return 'The DM is rate limited right now. Try again in a minute.';
-  if (e instanceof Anthropic.BadRequestError) return `The request was rejected: ${String(e.message).slice(0, 200)}`;
+  if (e instanceof Anthropic.BadRequestError) {
+    console.error('lorekeeper: request rejected', e.message);
+    return `The DM service rejected the request: ${String(e.error?.error?.message || e.message).slice(0, 200)}`;
+  }
   if (e instanceof Anthropic.APIError) return `The DM service had an error (${e.status || 'network'}). Try again.`;
   return String(e?.message || e).slice(0, 200);
 };

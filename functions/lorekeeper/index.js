@@ -270,6 +270,8 @@ const runTurn = async ({ cid, uid, mode, text }) => {
       });
     } catch (e) {
       failure = describeError(e);
+      // An opening that fails saves nothing, so the owner can press Begin again.
+      if (mode === 'setup') throw new HttpsError('unavailable', `The DM could not start: ${failure}`);
       result = { narration: `(The DM was interrupted: ${failure} Anything already rolled stands.)`, cost: 0, trace: [] };
     }
     world.log('narration', result.narration.slice(0, 280), { text: result.narration, model: result.servedBy || null });
@@ -280,7 +282,7 @@ const runTurn = async ({ cid, uid, mode, text }) => {
     return { ok: !failure, narration: result.narration, headSeq: committed.headSeq, error: failure };
   } catch (e) {
     await S.releaseLock(cid, turnId).catch(() => {});
-    if (live) await live.done({ status: 'error', error: 'The turn could not be saved. Try again.' });
+    if (live) await live.done({ status: 'error', error: e instanceof HttpsError ? e.message : 'The turn could not be saved. Try again.' });
     if (e instanceof HttpsError) throw e;
     console.error('lorekeeper turn failed', e);
     throw new HttpsError('internal', 'The turn could not be saved. Try again.');
@@ -292,7 +294,8 @@ exports.lkBegin = onCall(TURN_OPTS, async (request) => {
   const cid = cidOf(request.data);
   const c = await loadMember(cid, uid);
   if (c.ownerUid !== uid) throw new HttpsError('permission-denied', 'Only the campaign owner starts the adventure.');
-  if (c.started) throw new HttpsError('failed-precondition', 'This campaign has already begun.');
+  // A campaign whose opening failed before the DM said anything may try again.
+  if (c.started && (await S.allEvents(cid)).some((e) => e.type === 'narration' && e.data?.model)) throw new HttpsError('failed-precondition', 'This campaign has already begun.');
   const anyCharacter = Object.values(c.members || {}).some((m) => m.characterId);
   if (!anyCharacter) throw new HttpsError('failed-precondition', 'At least one player needs a character first.');
   return runTurn({ cid, uid, mode: 'setup', text: '' });

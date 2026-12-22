@@ -28,9 +28,10 @@ class ToolError extends Error {}
 const ADV = ['none', 'advantage', 'disadvantage'];
 
 const str = (description) => ({ type: 'string', description });
-const nullable = (schema) => ({ ...schema, type: [schema.type, 'null'], ...(schema.enum ? { enum: [...schema.enum, null] } : {}) });
-// Strict tool schemas cannot carry minimum/maximum, so the range goes in the
-// description for the model and the handlers enforce it.
+// null sits beside the type in anyOf, not inside the enum: the API rejects an
+// enum whose values do not all match one declared type.
+const nullable = ({ description, ...schema }) => ({ anyOf: [schema, { type: 'null' }], description });
+// Ranges go in the description for the model and the handlers enforce them.
 const int = (description, min, max) => ({ type: 'integer', description: `${description} (${min} to ${max})` });
 const inRange = (v, min, max, what) => {
   if (!Number.isInteger(v) || v < min || v > max) throw new ToolError(`${what} must be a whole number from ${min} to ${max}.`);
@@ -215,7 +216,10 @@ const TOOL_DEFS = [
     description: 'Full current numbers for one creature.',
     input_schema: obj({ actor: str('Id or name.') }),
   },
-].map((t) => ({ ...t, strict: true, eager_input_streaming: true }));
+// Not `strict`: the API compiles strict schemas into a grammar and allows at
+// most 20 strict tools and 16 nullable parameters in one request, fewer than a
+// Dungeon Master needs. checkInput below holds every call to its schema instead.
+].map((t) => ({ ...t, eager_input_streaming: true }));
 
 const TOOL_NAMES = TOOL_DEFS.map((t) => t.name);
 
@@ -665,10 +669,37 @@ H.get_sheet = (w, i) => R.sheetSummary(w.actor(i.actor));
 /* Runs one tool call. Returns { content, isError } for the tool_result.
    Rule refusals come back as errors the model can read and correct;
    anything else is a bug and is rethrown. */
+const typeOk = {
+  string: (v) => typeof v === 'string', integer: Number.isInteger, boolean: (v) => typeof v === 'boolean',
+  null: (v) => v === null, array: Array.isArray, object: (v) => !!v && typeof v === 'object' && !Array.isArray(v),
+};
+
+/* The input with only the keys its schema names, or a ToolError saying what is
+   wrong in words the model can act on. A left-out nullable value is null. */
+const checkInput = (schema, v, at = 'input') => {
+  if (schema.anyOf) {
+    if (v === null || v === undefined) return null;
+    return checkInput(schema.anyOf[0], v, at);
+  }
+  if (v === undefined) throw new ToolError(`${at} is missing.`);
+  if (!typeOk[schema.type](v)) throw new ToolError(`${at} must be ${schema.type === 'integer' ? 'a whole number' : `of type ${schema.type}`}.`);
+  if (schema.enum && !schema.enum.includes(v)) throw new ToolError(`${at} must be one of: ${schema.enum.join(', ')}.`);
+  if (schema.type === 'array') return v.map((x, i) => checkInput(schema.items, x, `${at}[${i}]`));
+  if (schema.type === 'object') return Object.fromEntries(Object.keys(schema.properties).map((k) => [k, checkInput(schema.properties[k], v[k], at === 'input' ? k : `${at}.${k}`)]));
+  return v;
+};
+const SCHEMAS = Object.fromEntries(TOOL_DEFS.map((t) => [t.name, t.input_schema]));
+
 const dispatch = (world, name, input) => {
   const h = H[name];
   if (!h) return { content: `Unknown tool ${name}.`, isError: true };
   if (!input || typeof input !== 'object') return { content: 'Tool input was not an object.', isError: true };
+  try {
+    input = checkInput(SCHEMAS[name], input);
+  } catch (e) {
+    if (e instanceof ToolError) return { content: `Refused: ${e.message}`, isError: true };
+    throw e;
+  }
   const snapshot = {
     actors: JSON.stringify(world.actors), campaign: JSON.stringify(world.campaign), pages: JSON.stringify(world.pages),
     events: world.events.length, counter: world.counter, pendingFacts: world.pendingFacts.length,

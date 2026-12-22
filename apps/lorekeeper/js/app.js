@@ -123,7 +123,7 @@ const openCampaign = (cid) => {
     renderPlay();
   }, () => { alert('You are not in that campaign.'); location.hash = ''; }));
   state.unsub.push(net.watchActors(cid, (a) => { state.actors = a; renderSide(); renderLobby(); }));
-  state.unsub.push(net.watchEvents(cid, (ev) => { state.events = ev; renderLog(); }));
+  state.unsub.push(net.watchEvents(cid, (ev) => { state.events = ev; renderLog(); renderLobby(); renderTurnBox(); }));
   state.unsub.push(net.watchWiki(cid, (w) => { state.wiki = w; renderWiki(); }));
   state.unsub.push(net.watchLive(cid, (l) => { state.live = l; renderLive(); }));
 };
@@ -224,10 +224,14 @@ const renderCombat = () => {
   box.innerHTML = `<span class="round">Round ${c.combat.round}</span>${chips}`;
 };
 
+/* Begun means the DM has spoken. An opening that failed can be tried again. */
+const begun = () => !!state.campaign?.started
+  && (state.events.length === 0 || state.events[0].seq > 1 || state.events.some((e) => e.type === 'narration' && e.data?.model));
+
 const renderLobby = () => {
   const c = state.campaign;
   const box = $('#lobby');
-  if (!c || c.started) { box.hidden = true; return; }
+  if (!c || begun()) { box.hidden = true; return; }
   box.hidden = false;
   const rows = Object.entries(c.members || {}).map(([uid, m]) => {
     const a = m.characterId && state.actors[m.characterId];
@@ -269,7 +273,7 @@ const renderLive = () => {
 const renderTurnBox = () => {
   const c = state.campaign;
   const form = $('#form-turn');
-  form.hidden = !c?.started;
+  form.hidden = !begun();
   const turnOf = c?.public?.turnOf;
   let hint = 'What do you do?';
   if (turnOf && turnOf.kind === 'pc') hint = turnOf.ownerUid === state.user?.uid ? `Your turn, ${turnOf.name}. What do you do?` : `It is ${turnOf.name}'s turn.`;

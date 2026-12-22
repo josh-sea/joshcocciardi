@@ -60,7 +60,7 @@ console.log('request shape:');
   ok('auto tool choice (forced choice is a 400 on this model)', req.tool_choice.type === 'auto');
   ok('no thinking-disable or budget', !('thinking' in req));
   ok('prompt caching on', req.cache_control?.type === 'ephemeral');
-  ok('tools are strict and stream eagerly', req.tools.every((t) => t.strict && t.eager_input_streaming));
+  ok('tools stream eagerly, none strict (the API allows only 20)', req.tools.length > 20 && req.tools.every((t) => !t.strict && t.eager_input_streaming));
   const h = buildRequest({ model: 'claude-haiku-5-5', effort: 'low', system: 'S', messages: [] });
   ok('haiku: no fallbacks', !h.fallbacks && !h.betas);
 }

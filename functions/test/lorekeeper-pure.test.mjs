@@ -389,7 +389,15 @@ console.log('schemas:');
   const problems = [];
   const walk = (node, p) => {
     if (!node || typeof node !== 'object') return;
+    if (node.anyOf) {
+      const [a, b, ...more] = node.anyOf;
+      if (node.type || more.length || b?.type !== 'null') problems.push(`${p}: anyOf must be one schema or null`);
+      return walk(a, p);
+    }
     const types = [].concat(node.type);
+    if (Array.isArray(node.type)) problems.push(`${p}: a list of types`);
+    // The API answers 400 when an enum value is not of the declared type.
+    for (const v of node.enum || []) if (typeof v !== node.type) problems.push(`${p}: enum value ${v} is not a ${node.type}`);
     if (types.includes('object')) {
       if (node.additionalProperties !== false) problems.push(`${p}: additionalProperties`);
       const keys = Object.keys(node.properties || {});
@@ -398,11 +406,15 @@ console.log('schemas:');
     }
     if (types.includes('array')) walk(node.items, `${p}[]`);
     for (const banned of ['minimum', 'maximum', 'minLength', 'maxLength', 'minItems', 'maxItems', 'multipleOf']) if (banned in node) problems.push(`${p}: ${banned}`);
-    if (node.enum && types.includes('null') && !node.enum.includes(null)) problems.push(`${p}: nullable enum lacks null`);
   };
   for (const t of T.TOOL_DEFS) walk(t.input_schema, t.name);
-  eq('every tool schema is in the strict subset', problems, []);
-  ok('every tool is strict', T.TOOL_DEFS.every((t) => t.strict === true));
+  eq('every tool schema is one the API accepts', problems, []);
+  ok('no more strict tools than the API allows (20)', T.TOOL_DEFS.filter((t) => t.strict).length <= 20);
+  const call = (input) => T.dispatch(mkWorld([12]), 'roll_check', { actor: 'Bram', skill: 'athletics', ability: null, dc: 15, advantage: 'none', reason: 'climb', ...input });
+  ok('a value outside the list is refused in words', /^Refused: skill must be one of: .*athletics/.test(call({ skill: 'juggling' }).content));
+  ok('a wrong type is refused', /dc must be a whole number/.test(call({ dc: '15' }).content));
+  ok('a missing value is refused', /actor is missing/.test(call({ actor: undefined }).content));
+  ok('a left-out nullable value means null', !call({ ability: undefined }).isError);
   const names = T.TOOL_DEFS.map((t) => t.name);
   ok('no tool sets a number directly', !names.some((n) => /set_hp|set_stat|roll_dice|set_xp/.test(n)));
   ok('system prompt is frozen (no template holes)', !/\$\{|undefined/.test(P.SYSTEM + P.SETUP));
