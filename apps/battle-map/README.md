@@ -22,6 +22,9 @@ step, no backend. Maps save themselves in the browser.
   lets you chain walls from tower to tower), plus free text Labels.
 - **Select:** rename, restyle, move, resize (corner and end handles) or
   delete any shape. Shapes stay on the map.
+- **Tokens:** placeholder discs for heroes, foes and NPCs, 1×1 to 4×4
+  squares, with a name, color and speed. Drag one, or tap it and tap a
+  square. See below.
 - **Undo and redo**, autosave on the device, map files (`.battlemap.json`)
   to keep a copy or move to another device.
 - **Export:** PNG at 50, 70, 100, 140 or 200 pixels per square, with or
@@ -30,8 +33,27 @@ step, no backend. Maps save themselves in the browser.
 Touch: one finger paints, two fingers pan and pinch to zoom (a second finger
 cancels the stroke the first one started). The Move tool pans with one
 finger. Desktop: scroll to zoom, space-drag or right-drag to pan, Ctrl+Z,
-Ctrl+Shift+Z, Delete, Esc, and single-letter tool keys (B F R H T W L V M,
+Ctrl+Shift+Z, Delete, Esc, and single-letter tool keys (B F R H T W L V K M,
 G for grid, 0 to fit).
+
+## Tokens and movement
+
+Pick up a token and the squares it can reach with its speed are shaded.
+Dragging shows the route, the feet it costs and what slows it down; the part
+past its speed turns red. With the Token tool on, dragging from open ground
+measures a straight-line distance.
+
+- One square is 5 feet, and diagonals cost the same as straight steps.
+- Forest, mud, hill, mountain, swamp, shallow and deep water, and snow cost
+  double. Routes go around lava unless there is no other way. The costs are
+  `MOVEMENT` in `js/terrain.js`.
+- Walls block. Houses and big towers can be walked into (doors are not
+  drawn) but not through. Foes block heroes and NPCs, and the reverse;
+  friends can be passed.
+- This informs, it does not enforce: any free square is a legal drop, so the
+  table can always overrule the map. Two tokens cannot share a square.
+- Tokens are saved with the map and undo like any edit. They are left out of
+  exported images unless asked for, and never sent to the AI render.
 
 ## AI render
 
@@ -59,6 +81,8 @@ Developer API enabled. Model names live in `js/ai.js`.
 - `js/terrain.js` the terrain types (append only: the index is saved).
 - `js/map.js` the pure map model: painting, fills, shapes, snapping, hit
   testing, save format (run-length encoded squares) and undo history.
+- `js/tokens.js` tokens, distance, and the pathfinder behind the movement
+  ruler (pure, no DOM, so other apps can reuse it).
 - `js/render.js` drawing: seeded per-square textures into an offscreen
   canvas, redrawn only where squares change; shapes, labels and grid drawn
   as vectors each frame; full-size export.

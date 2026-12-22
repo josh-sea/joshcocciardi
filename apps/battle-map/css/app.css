@@ -139,6 +139,11 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .chip.round { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; }
 .dot { display: block; border-radius: 3px; background: currentColor; }
 
+.token-dot { width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 2px var(--ink); }
+.stepper { flex: none; display: flex; align-items: center; border: 1px solid var(--line); background: var(--panel-2); border-radius: 999px; font-size: 13px; }
+.stepper button { width: 34px; height: 34px; border: 0; background: none; font-size: 18px; line-height: 1; }
+.stepper b { min-width: 42px; text-align: center; }
+
 .label-input {
   flex: 1 1 140px; min-width: 120px; max-width: 260px;
   background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
@@ -150,7 +155,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   display: flex; gap: 0; padding: 6px 4px 8px; overflow-x: auto;
 }
 .tool {
-  flex: 1 1 0; min-width: 38px; border: 0; background: none;
+  flex: 1 1 0; min-width: 35px; border: 0; background: none;
   display: flex; flex-direction: column; align-items: center; gap: 3px;
   padding: 6px 2px; border-radius: 10px; color: var(--muted); font-size: 10.5px;
 }
@@ -189,6 +194,7 @@ dialog.sheet::backdrop { background: rgba(0,0,0,0.55); }
   padding: 6px 11px; font-size: 13px;
 }
 .note { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+
 .check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .check input { width: 20px; height: 20px; accent-color: var(--accent); }
 .tips ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
@@ -232,3 +238,4 @@ dialog.sheet::backdrop { background: rgba(0,0,0,0.55); }
   -webkit-user-select: text; user-select: text; resize: vertical;
 }
 .prompt-box .row { margin-top: 6px; }
+.check[hidden] { display: none; }

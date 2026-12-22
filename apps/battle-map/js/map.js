@@ -12,9 +12,12 @@
  *   wall      { x1, y1, x2, y2 }      a thick line between grid corners
  *   label     { x, y, size }          free text
  * Every structure also has id, kind, material and label.
+ *
+ * Tokens (characters and creatures) live in m.tokens; see tokens.js.
  */
 
 import { TERRAINS } from './terrain.js';
+import { cleanToken, canPlace, MAX_TOKENS } from './tokens.js';
 
 export const MIN_SIZE = 4;
 export const MAX_SIZE = 100;
@@ -42,7 +45,7 @@ export function createMap(w = 24, h = 18, fill = 0, name = 'Untitled map') {
   h = clampInt(h, MIN_SIZE, MAX_SIZE);
   const cells = new Uint8Array(w * h);
   cells.fill(validTerrain(fill) ? fill : 0);
-  return { name: String(name || 'Untitled map'), w, h, cells, structures: [], nextId: 1 };
+  return { name: String(name || 'Untitled map'), w, h, cells, structures: [], tokens: [], nextId: 1 };
 }
 
 export const validTerrain = (t) => Number.isInteger(t) && t >= 0 && t < TERRAINS.length;
@@ -309,7 +312,7 @@ export function keepInMap(m, s) {
 /* ---------- copying, saving and loading ---------- */
 
 export function cloneMap(m) {
-  return { ...m, cells: new Uint8Array(m.cells), structures: m.structures.map((s) => ({ ...s })) };
+  return { ...m, cells: new Uint8Array(m.cells), structures: m.structures.map((s) => ({ ...s })), tokens: m.tokens.map((t) => ({ ...t })) };
 }
 
 const ALPHA = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -347,6 +350,7 @@ export function serialize(m) {
     format: FORMAT, version: VERSION, name: m.name, w: m.w, h: m.h,
     cells: encodeCells(m.cells),
     structures: m.structures.map(({ id, ...s }) => s),
+    tokens: m.tokens.map(({ id, ...t }) => t),
   };
 }
 
@@ -364,7 +368,8 @@ function cleanStructure(raw) {
 }
 
 /* Load a saved map, tolerating junk: bad sizes are clamped, unknown
- * terrain becomes grass and unknown structures are dropped. */
+ * terrain becomes grass, and unknown structures and overlapping tokens are
+ * dropped. */
 export function deserialize(obj) {
   if (!obj || typeof obj !== 'object' || obj.format !== FORMAT) throw new Error('Not a battle map file');
   const m = createMap(obj.w, obj.h, 0, obj.name);
@@ -372,6 +377,10 @@ export function deserialize(obj) {
   for (const raw of Array.isArray(obj.structures) ? obj.structures : []) {
     const s = cleanStructure(raw);
     if (s) addStructure(m, s);
+  }
+  for (const raw of (Array.isArray(obj.tokens) ? obj.tokens : []).slice(0, MAX_TOKENS)) {
+    const t = cleanToken(m, raw);
+    if (t && canPlace(m, t.size, t.x, t.y)) m.tokens.push({ ...t, id: m.nextId++ });
   }
   return m;
 }
