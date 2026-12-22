@@ -181,6 +181,10 @@ run "Test Lorekeeper engine" -- node functions/test/lorekeeper-pure.test.mjs
 # that the engine's copy of Battle Map's code matches the original.
 run "Test Lorekeeper maps" -- node functions/test/lorekeeper-board.test.mjs
 
+# Lorekeeper's novella: which turns make a chapter, what the writer is and
+# is not shown, reading its answer, and the e-book file. Fake client.
+run "Test Lorekeeper novella" -- node functions/test/lorekeeper-novella.test.mjs
+
 # Face Bubbles: the round, shared seeds, face smoothing, rooms and
 # rankings. Plain modules, no install needed. The database rules
 # behind rooms with friends have an emulator suite CI does not run;

@@ -68,6 +68,7 @@ exports.lkBegin = lorekeeper.lkBegin;
 exports.lkTurn = lorekeeper.lkTurn;
 exports.lkMap = lorekeeper.lkMap;
 exports.lkMove = lorekeeper.lkMove;
+exports.lkNovella = lorekeeper.lkNovella;
 exports.lkVerify = lorekeeper.lkVerify;
 exports.lkSettings = lorekeeper.lkSettings;
 exports.lkSetKey = lorekeeper.lkSetKey;

@@ -46,6 +46,7 @@ await env.withSecurityRulesDisabled(async (ctx) => {
   await setDoc(doc(db, `${c}/wiki/marta`), { title: 'Marta', facts: [{ text: 'innkeeper' }] });
   await setDoc(doc(db, `${c}/wiki_dm/marta`), { title: 'Marta', facts: [{ text: 'smuggler' }] });
   await setDoc(doc(db, `${c}/maps/map3`), { id: 'map3', name: 'Mill Ford', place: null });
+  await setDoc(doc(db, `${c}/novella/narrator-0001`), { n: 1, voice: 'narrator', title: 'Mist', text: 'It rained.' });
   await setDoc(doc(db, `${c}/spend/2026-12-06`), { usd: 1 });
   await setDoc(doc(db, 'lk_codes/ABC123'), { cid: CID });
   await setDoc(doc(db, 'lk_secrets/anthropic'), { apiKey: 'sk-ant-secret' });
@@ -64,6 +65,7 @@ await check('the log', assertSucceeds(getDocs(collection(m, `${c}/events`))));
 await check('the party wiki', assertSucceeds(getDoc(doc(m, `${c}/wiki/marta`))));
 
 await check('the maps', assertSucceeds(getDocs(collection(m, `${c}/maps`))));
+await check('the novella', assertSucceeds(getDocs(collection(m, `${c}/novella`))));
 
 console.log('members write nothing:');
 await check('cannot heal themselves', assertFails(updateDoc(doc(m, `${c}/actors/p1`), { hp: 99 })));
@@ -73,6 +75,7 @@ await check('cannot append an event', assertFails(setDoc(doc(m, `${c}/events/000
 await check('cannot add canon', assertFails(setDoc(doc(m, `${c}/wiki/castle`), { title: 'My castle' })));
 await check('cannot edit the campaign', assertFails(updateDoc(doc(m, c), { combat: null })));
 await check('cannot redraw a map', assertFails(updateDoc(doc(m, `${c}/maps/map3`), { name: 'Mine' })));
+await check('cannot rewrite the novella', assertFails(updateDoc(doc(m, `${c}/novella/narrator-0001`), { text: 'I won.' })));
 await check('cannot teleport on the board', assertFails(updateDoc(doc(m, c), { 'board.tokens.p1': { x: 0, y: 0, size: 1 } })));
 await check('cannot make a character directly', assertFails(setDoc(doc(m, `${c}/actors/p9`), { name: 'Cheat', hp: 999 })));
 
@@ -89,6 +92,7 @@ await check('list everyone’s campaigns', assertFails(getDocs(collection(s, 'lk
 await check('sheets', assertFails(getDoc(doc(s, `${c}/actors/p1`))));
 await check('log', assertFails(getDocs(collection(s, `${c}/events`))));
 await check('maps', assertFails(getDocs(collection(s, `${c}/maps`))));
+await check('novella', assertFails(getDocs(collection(s, `${c}/novella`))));
 await check('wiki', assertFails(getDoc(doc(s, `${c}/wiki/marta`))));
 await check('the catch-all does not reach lk_ collections', assertFails(setDoc(doc(s, 'lk_anything/x'), { a: 1 })));
 

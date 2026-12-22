@@ -20,20 +20,17 @@
 
 const AnthropicMod = require('@anthropic-ai/sdk');
 const { TOOL_DEFS, dispatch } = require('./tools');
+const { DEFAULT_MODEL, MODELS, EFFORTS, withFallbacks } = require('./models');
 const { costOfUsage } = require('../seasonalbox/config');
 
 const Anthropic = AnthropicMod.default || AnthropicMod;
 
-const DEFAULT_MODEL = 'claude-opus-5-5';
-const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
-const EFFORTS = ['low', 'medium', 'high'];
-const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 const MAX_STEPS = 14;
 
 const clientFor = (apiKey) => new Anthropic({ apiKey, maxRetries: 2, timeout: 4 * 60 * 1000 });
 
-const buildRequest = ({ model, effort, system, messages }) => {
-  const body = {
+const buildRequest = ({ model, effort, system, messages }) =>
+  withFallbacks({
     model,
     max_tokens: 16000,
     system,
@@ -42,14 +39,7 @@ const buildRequest = ({ model, effort, system, messages }) => {
     messages,
     cache_control: { type: 'ephemeral' },
     output_config: { effort },
-  };
-  // Haiku 5.5 has no server-side fallback; the others opt in.
-  if (!model.startsWith('claude-haiku')) {
-    body.betas = [FALLBACK_BETA];
-    body.fallbacks = 'default';
-  }
-  return body;
-};
+  });
 
 /* Plain-language reason for a failed call, safe to show at the table. */
 const describeError = (e) => {

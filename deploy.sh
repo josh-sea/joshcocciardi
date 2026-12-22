@@ -316,6 +316,7 @@ build_lorekeeper() {
     cd "$ROOT_DIR"
     node functions/test/lorekeeper-pure.test.mjs || fail "Lorekeeper engine tests failed"
     node functions/test/lorekeeper-board.test.mjs || fail "Lorekeeper map tests failed"
+    node functions/test/lorekeeper-novella.test.mjs || fail "Lorekeeper novella tests failed"
     if [ -d functions/node_modules ]; then
         node functions/test/lorekeeper-loop.test.mjs || fail "Lorekeeper DM loop tests failed"
     fi
@@ -333,7 +334,7 @@ deploy_lorekeeper_functions() {
     log "Deploying Lorekeeper (lk* functions)..."
     cd "$ROOT_DIR"
     firebase deploy --only \
-      functions:lkCreateCampaign,functions:lkJoin,functions:lkCreateCharacter,functions:lkBegin,functions:lkTurn,functions:lkMap,functions:lkMove,functions:lkVerify,functions:lkSettings,functions:lkSetKey,functions:lkKeyStatus \
+      functions:lkCreateCampaign,functions:lkJoin,functions:lkCreateCharacter,functions:lkBegin,functions:lkTurn,functions:lkMap,functions:lkMove,functions:lkNovella,functions:lkVerify,functions:lkSettings,functions:lkSetKey,functions:lkKeyStatus \
       || fail "Lorekeeper functions deploy failed"
     success "Lorekeeper functions deployed"
 }

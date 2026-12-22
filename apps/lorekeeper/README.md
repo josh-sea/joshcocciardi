@@ -43,10 +43,11 @@ shows 9.
 | **Event log** | `functions/lorekeeper/ledger.js` | Append-only and hash-chained: each event's hash covers the one before it. **Verify the whole log** in the app walks the chain and reports the first event that does not match. |
 | **Wiki** | `functions/lorekeeper/wiki.js` | The campaign's canon as a graph of pages (places, people, factions, items, events, lore, quests) linked with `[[Page]]`. Facts are never deleted, only superseded. Each fact is `party` (the table can read it) or `dm` (stored apart, and logged only as a hash so a later reveal can prove it was decided in advance). |
 | **Model loop** | `functions/lorekeeper/llm.js`, `prompts.js`, `context.js` | The streaming tool loop, the system prompt, and the per-turn context. |
+| **Novella** | `functions/lorekeeper/novella.js`, `js/book.js` | Turns the log into chapters of prose, and chapters into an e-book. |
 | **Storage** | `functions/lorekeeper/store.js` | Firestore layout, the turn lock and the commit. |
 | **App** | `apps/lorekeeper/` | Sign in, character builder, the table (log, narration, sheet, wiki, fight tracker), settings. |
 
-Players can read their campaign's character sheets, log, maps and party wiki. They
+Players can read their campaign's character sheets, log, maps, party wiki and the novella. They
 cannot write anything, and cannot read the DM wiki, the creatures' full
 sheets (the table sees "unhurt", "wounded", "bloodied"), the spend or the API
 key. See the `lk_` block in `firestore.rules`.
@@ -73,6 +74,26 @@ and comes back when they return.
 Without a map everything plays in words, as before. Not there yet: opportunity
 attacks, hidden creatures and fog of war.
 
+## The novella
+
+The **Book** tab writes the campaign as fiction, told by a narrator or by any
+of the characters in the first person. What a player typed becomes what their
+character said and did. Rules questions, dice, numbers and other table talk
+are left out, and nothing is added that did not happen.
+
+- `lkNovella` writes one chapter per call and the page calls it until the book
+  is up to date. Any player with a character may, and it counts against the
+  campaign's daily budget.
+- A chapter is about 14,000 characters of log. It does not end in the middle of
+  a fight unless the fight is very long, and it ends early where the table
+  stopped for four hours or more.
+- Finished chapters are never rewritten. The last one is, once more has been
+  played, so the ending always joins up.
+- The writer sees only the party's wiki, and only what was known by the end of
+  the chapter. It never sees DM secrets.
+- **Save as e-book** makes an EPUB with a cover (Apple Books, Kindle and
+  others); **Save as text** makes a plain file.
+
 ## Setting up a game
 
 1. Sign in as an admin. On the home screen, save the Anthropic API key once.
@@ -91,8 +112,8 @@ and the tone.
 
 ## Tests
 
-Five suites in `functions/test/` (see its README): the pure engine, the
-map and the model loop run in CI; the security rules and the turn commit run against the
+Six suites in `functions/test/` (see its README): the pure engine, the
+map, the novella and the model loop run in CI; the security rules and the turn commit run against the
 emulators.
 
 ## Rules content

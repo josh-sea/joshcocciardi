@@ -14,6 +14,8 @@
 //                                    stands where is `board` on the campaign
 //     /wiki/{slug}                   party-visible facts (members may read)
 //     /wiki_dm/{slug}                DM-only facts (no client read)
+//     /novella/{voice-n}             chapters of the story as prose (members may
+//                                    read)
 //     /spend/{day}                   API spend per day, for the budget
 //   lk_codes/{code}                  join code → campaign (no client read)
 //   lk_secrets/anthropic             the API key (no client read or write)
@@ -205,7 +207,37 @@ const allEvents = async (cid) => {
   return snap.docs.map((d) => d.data());
 };
 
+// ── The novella ───────────────────────────────────────────────────────────
+
+const chapterId = (voice, n) => `${voice}-${String(n).padStart(4, '0')}`;
+
+const loadChapters = async (cid, voice) => {
+  const snap = await sub(cid, 'novella').where('voice', '==', voice).get();
+  return snap.docs.map((d) => d.data()).sort((a, b) => a.n - b.n);
+};
+
+const saveChapter = async (cid, chapter) => {
+  await sub(cid, 'novella').doc(chapterId(chapter.voice, chapter.n)).set({ ...chapter, at: Date.now() });
+};
+
+const eventsFrom = async (cid, seq) => {
+  const snap = await sub(cid, 'events').where('seq', '>=', seq).orderBy('seq').get();
+  return snap.docs.map((d) => d.data());
+};
+
+/* One chapter is written at a time. Play goes on meanwhile: this is not the
+   turn lock. Takes it when `until` is a time, lets it go when null. */
+const novellaLock = async (cid, until, now = Date.now()) =>
+  db().runTransaction(async (tx) => {
+    const ref = campaignRef(cid);
+    const held = (await tx.get(ref)).data()?.novellaUntil || 0;
+    if (until && held > now) return false;
+    tx.update(ref, { novellaUntil: until });
+    return true;
+  });
+
 module.exports = {
+  loadChapters, saveChapter, eventsFrom, novellaLock,
   db, rtdb, campaignRef, sub, liveRef, readApiKey, loadWorldData, commitTurn, boardChange, acquireLock, releaseLock,
   addSpend, spentToday, allEvents, publicCreatures, dayKey, FieldValue, status,
 };
