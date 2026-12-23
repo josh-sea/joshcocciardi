@@ -127,6 +127,7 @@ a.wl { color: var(--gold2); text-decoration: none; border-bottom: 1px dotted var
 .lobby { max-width: 760px; margin: 1rem auto; width: calc(100% - 2.8rem); }
 .turn { display: flex; gap: .6rem; padding: .8rem 1.4rem; border-top: 1px solid var(--line); background: #1a150f; }
 .turn textarea { resize: none; }
+.entrance { margin: 0; padding: .6rem 1.4rem; border-top: 1px solid var(--line); background: #261d10; color: var(--gold2); font-size: .9rem; }
 #turn-error { padding: 0 1.4rem .6rem; margin: 0; }
 
 .combat { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; padding: .5rem 1.2rem; border-bottom: 1px solid var(--line); background: #22170e; }
@@ -202,7 +203,7 @@ dialog .busy, dialog.busy { opacity: .6; pointer-events: none; }
   .top h1 { font-size: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   #camp-when { display: none; }
   .log { padding: .8rem; }
-  .turn { padding: .6rem .8rem; }
+  .turn, .entrance { padding: .6rem .8rem; }
   .side { border-top: 1px solid var(--line); }
   .scores { grid-template-columns: repeat(2, 1fr); }
 }

@@ -10,6 +10,7 @@
 import * as net from './net.js';
 import * as O from './options.js';
 import { esc, eventHtml, sheetHtml, pageHtml, paragraphs, hpClass, slugify } from './render.js';
+import { isWaiting } from './entrance.js';
 import { createMapView } from './mapview.js';
 import { NARRATOR, bookOf, bookText, bookEpub, drawCover, fileName, proseHtml, behind } from './book.js';
 
@@ -128,7 +129,7 @@ const openCampaign = (cid) => {
     if (document.body.dataset.screen !== 'play') show('play');
     renderPlay();
   }, () => { alert('You are not in that campaign.'); location.hash = ''; }));
-  state.unsub.push(net.watchActors(cid, (a) => { state.actors = a; renderSide(); renderLobby(); renderMap(); }));
+  state.unsub.push(net.watchActors(cid, (a) => { state.actors = a; renderSide(); renderLobby(); renderMap(); renderTurnBox(); }));
   state.unsub.push(net.watchEvents(cid, (ev) => { state.events = ev; renderLog(); renderLobby(); renderTurnBox(); renderBook(); }));
   state.unsub.push(net.watchWiki(cid, (w) => { state.wiki = w; renderWiki(); }));
   state.unsub.push(net.watchMaps(cid, (m) => { state.maps = m; renderMap(); if ($('#dlg-maps').open) renderMapList(); }));
@@ -199,6 +200,7 @@ $('#form-char').addEventListener('submit', async (e) => {
 // ── Play ──────────────────────────────────────────────────────────────────
 
 const myActorId = () => state.campaign?.members?.[state.user.uid]?.characterId || null;
+const waitingToEnter = () => begun() && isWaiting(state.actors[myActorId()], state.campaign?.members?.[state.user?.uid], state.events);
 const isOwner = () => state.campaign?.ownerUid === state.user?.uid;
 
 const renderPlay = () => {
@@ -271,7 +273,7 @@ const renderLive = () => {
   const active = l && l.status === 'thinking';
   box.hidden = !active;
   if (active) {
-    $('.live-who', box).textContent = l.mode === 'setup' ? 'The DM is setting the scene…' : `${l.who} acts. The DM is resolving it…`;
+    $('.live-who', box).textContent = l.mode === 'setup' ? 'The DM is setting the scene…' : l.mode === 'enter' ? `${l.who} is about to arrive…` : `${l.who} acts. The DM is resolving it…`;
     $('.live-text', box).innerHTML = l.text ? paragraphs(l.text) : '<span class="quill">…</span>';
     const log = $('#log');
     log.scrollTop = log.scrollHeight;
@@ -287,15 +289,19 @@ const renderTurnBox = () => {
   const turnOf = c?.public?.turnOf;
   let hint = 'What do you do?';
   if (turnOf && turnOf.kind === 'pc') hint = turnOf.ownerUid === state.user?.uid ? `Your turn, ${turnOf.name}. What do you do?` : `It is ${turnOf.name}'s turn.`;
+  const waiting = waitingToEnter();
+  if (waiting) hint = 'How do you arrive? Leave this empty to let the DM decide.';
+  $('#entrance').hidden = !waiting;
+  if (waiting) $('#entrance').textContent = `${state.actors[myActorId()].name} is not in the story yet. Read what has happened so far, then make your entrance.`;
   $('#turn-text').placeholder = hint;
   $('#btn-act').disabled = state.busy;
-  $('#btn-act').textContent = state.busy ? 'Waiting…' : 'Act';
+  $('#btn-act').textContent = state.busy ? 'Waiting…' : waiting ? 'Enter' : 'Act';
 };
 
 $('#form-turn').addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = $('#turn-text').value.trim();
-  if (!text || state.busy) return;
+  if ((!text && !waitingToEnter()) || state.busy) return;
   $('#turn-error').textContent = '';
   state.busy = true;
   renderTurnBox();
@@ -399,7 +405,7 @@ const renderSide = () => {
   const me = state.actors[myActorId()];
   $('#tab-sheet').innerHTML = me ? sheetHtml(me, NAMES(me)) : '<p class="muted">No character yet.</p>';
   const pcs = Object.values(state.actors).filter((a) => a.kind === 'pc');
-  $('#tab-party').innerHTML = pcs.map((a) => `<div class="pmember"><b>${esc(a.name)}</b> <small class="muted">L${a.level} ${esc(NAMES(a).race)} ${esc(NAMES(a).cls)}</small><div class="hpbar ${hpClass(a.hp, a.maxHp)}"><i style="width:${Math.max(0, (100 * a.hp) / a.maxHp)}%"></i><span>${a.hp}/${a.maxHp} · AC ${a.ac}${a.conditions.length ? ` · ${esc(a.conditions.join(', '))}` : ''}</span></div>${a.description ? `<p class="muted">${esc(a.description)}</p>` : ''}</div>`).join('') || '<p class="muted">No one yet.</p>';
+  $('#tab-party').innerHTML = pcs.map((a) => `<div class="pmember"><b>${esc(a.name)}</b> <small class="muted">L${a.level} ${esc(NAMES(a).race)} ${esc(NAMES(a).cls)}${a.arriving ? ' · not in the story yet' : ''}</small><div class="hpbar ${hpClass(a.hp, a.maxHp)}"><i style="width:${Math.max(0, (100 * a.hp) / a.maxHp)}%"></i><span>${a.hp}/${a.maxHp} · AC ${a.ac}${a.conditions.length ? ` · ${esc(a.conditions.join(', '))}` : ''}</span></div>${a.description ? `<p class="muted">${esc(a.description)}</p>` : ''}</div>`).join('') || '<p class="muted">No one yet.</p>';
   renderBook();
   if (document.body.dataset.screen === 'play') renderCombat();
 };
@@ -413,7 +419,7 @@ const myBook = () => bookOf({ campaign: state.campaign, actors: state.actors, ch
 const renderBook = () => {
   if (!state.campaign) return;
   const sel = $('#book-voice');
-  const pcs = Object.values(state.actors).filter((a) => a.kind === 'pc');
+  const pcs = Object.values(state.actors).filter((a) => a.kind === 'pc' && !a.arriving);
   const voices = [[NARRATOR, 'A narrator'], ...pcs.map((a) => [a.id, `${a.name}, in their own words`])];
   const html = voices.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('');
   if (sel.dataset.html !== html || !sel.options.length) {

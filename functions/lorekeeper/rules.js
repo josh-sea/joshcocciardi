@@ -603,6 +603,17 @@ const rollInitiative = (actors, rng) => {
   return rolls;
 };
 
+/* Someone joins a fight under way: they roll, take their place in the order,
+   and whoever's turn it is keeps it. */
+const joinFight = (combat, actor, rng) => {
+  const [roll] = rollInitiative([actor], rng);
+  const at = combat.order.findIndex((o) => o.total < roll.total);
+  const i = at < 0 ? combat.order.length : at;
+  combat.order.splice(i, 0, { id: actor.id, total: roll.total });
+  if (i <= combat.turn) combat.turn += 1;
+  return roll;
+};
+
 /* Advances a combat object to the next creature still standing (or dying
    characters, who still take turns to roll death saves). */
 const nextTurn = (combat, actorsById) => {
@@ -631,5 +642,5 @@ module.exports = {
   RuleError, abilityMod, profBonus, signed, armorClass, createCharacter, spawnMonster,
   abilityCheck, savingThrow, attack, applyDamage, heal, deathSave, stabilize, castSpell, spellDc,
   setCondition, shortRest, longRest, awardXp, levelForXp, encounterXp, giveItem, takeItem, changeGold,
-  rollInitiative, nextTurn, isDead, isDown, assertCanAct, sheetSummary,
+  rollInitiative, joinFight, nextTurn, isDead, isDown, assertCanAct, sheetSummary,
 };

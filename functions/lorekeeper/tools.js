@@ -290,7 +290,8 @@ class World {
     this.events.push({ type, at: this.now(), uid: this.uid, turnId: this.turnId, actor, summary, data });
   }
 
-  pcs() { return Object.values(this.actors).filter((a) => a.kind === 'pc'); }
+  /* The party: characters still waiting to enter the story are not in it. */
+  pcs() { return Object.values(this.actors).filter((a) => a.kind === 'pc' && !a.arriving); }
 
   /* In a fight, only the creature whose turn it is may act. */
   requireTurn(actor) {

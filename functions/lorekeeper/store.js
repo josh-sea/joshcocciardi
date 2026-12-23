@@ -122,7 +122,8 @@ const commitTurn = async (cid, world, { turnId }) => {
       scene: world.campaign.scene,
       combat: world.campaign.combat ? JSON.parse(JSON.stringify(world.campaign.combat)) : null,
       board: world.campaign.board ? JSON.parse(JSON.stringify(world.campaign.board)) : null,
-      idCounter: world.counter,
+      // Someone may have made a character while this turn ran: never step back.
+      idCounter: Math.max(world.counter, cur.idCounter || 0),
       headSeq: sealed.headSeq,
       headHash: sealed.headHash,
       recentPages,
