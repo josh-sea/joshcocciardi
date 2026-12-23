@@ -10,6 +10,7 @@
 import * as net from './net.js';
 import * as O from './options.js';
 import { esc, eventHtml, sheetHtml, pageHtml, paragraphs, hpClass, slugify } from './render.js';
+import { openUniverse, closeUniverse } from './universe.js';
 import { isWaiting } from './entrance.js';
 import { createMapView } from './mapview.js';
 import { NARRATOR, bookOf, bookText, bookEpub, drawCover, fileName, proseHtml, behind } from './book.js';
@@ -20,6 +21,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const state = {
   user: null,
   campaigns: [],
+  universes: [],
   cid: null,
   campaign: null,
   actors: {},
@@ -40,27 +42,46 @@ const stopWatching = () => { for (const u of state.unsub) u(); state.unsub = [];
 // ── Sign in and home ──────────────────────────────────────────────────────
 
 let homeUnsub = null;
+let universesUnsub = null;
 net.onUser((user) => {
   state.user = user;
   if (homeUnsub) { homeUnsub(); homeUnsub = null; }
-  if (!user) { stopWatching(); show('signin'); return; }
+  if (universesUnsub) { universesUnsub(); universesUnsub = null; }
+  if (!user) { stopWatching(); closeUniverse(); show('signin'); return; }
   $('#whoami').textContent = user.displayName || user.email || '';
   if (!$('#join-name').value) $('#join-name').value = (user.displayName || '').split(' ')[0];
   if (!$('#new-player').value) $('#new-player').value = (user.displayName || '').split(' ')[0];
+  if (!$('#nu-player').value) $('#nu-player').value = (user.displayName || '').split(' ')[0];
   for (const el of $$('.admin-only')) el.hidden = !net.isAdmin();
   homeUnsub = net.watchMyCampaigns(user.uid, (list) => { state.campaigns = list; renderCampaigns(); }, () => {});
+  universesUnsub = net.watchMyUniverses(user.uid, (list) => { state.universes = list; renderUniverses(); renderCampaigns(); }, () => {});
   route();
 });
 
 $('#btn-signin').addEventListener('click', () => net.signIn().catch((e) => alert(e.message)));
 $('#btn-signout').addEventListener('click', () => net.signOut());
 
+const renderUniverses = () => {
+  $('#universes').innerHTML = state.universes.map((u) => {
+    const n = Object.keys(u.campaigns || {}).length;
+    return `<li><a href="#u=${u.id}"><b>${esc(u.name)}</b><span class="muted">${n} campaign${n === 1 ? '' : 's'} · ${u.memberUids.length} ${u.memberUids.length === 1 ? 'person' : 'people'}${u.hostUid === state.user.uid ? ' · you host it' : ''}</span></a></li>`;
+  }).join('');
+  $('#no-universes').hidden = state.universes.length > 0;
+  $('#card-new').hidden = !state.universes.length;
+  const sel = $('#new-universe');
+  const was = wantUniverse || sel.value;
+  sel.innerHTML = state.universes.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+  if (state.universes.some((u) => u.id === was)) { sel.value = was; wantUniverse = null; }
+};
+let wantUniverse = null;
+const universeName = (c) => state.universes.find((u) => u.id === c.universeId)?.name;
+
 const renderCampaigns = () => {
   const ul = $('#campaigns');
   ul.innerHTML = state.campaigns.map((c) => {
     const me = c.members?.[state.user.uid];
     const role = c.ownerUid === state.user.uid ? 'you run it' : me?.characterId ? 'playing' : 'no character yet';
-    return `<li><a href="#c=${c.id}"><b>${esc(c.name)}</b><span class="muted">${Object.keys(c.members || {}).length} at the table · ${role}${c.started ? '' : ' · not begun'}</span></a></li>`;
+    return `<li><a href="#c=${c.id}"><b>${esc(c.name)}</b><span class="muted">${Object.keys(c.members || {}).length} at the table · ${role}${c.started ? '' : ' · not begun'} · ${c.universeId ? esc(universeName(c) || 'in a universe') : 'not in a universe'}</span></a></li>`;
   }).join('');
   $('#no-campaigns').hidden = state.campaigns.length > 0;
 };
@@ -70,8 +91,8 @@ $('#form-join').addEventListener('submit', async (e) => {
   const btn = e.submitter;
   btn.disabled = true;
   try {
-    const { cid } = await net.api.join({ code: $('#join-code').value, name: $('#join-name').value });
-    location.hash = `c=${cid}`;
+    const { cid, universe } = await net.api.join({ code: $('#join-code').value, name: $('#join-name').value });
+    location.hash = cid ? `c=${cid}` : `u=${universe}`;
   } catch (err) { alert(err.message); }
   btn.disabled = false;
 });
@@ -81,8 +102,21 @@ $('#form-new').addEventListener('submit', async (e) => {
   const btn = e.submitter;
   btn.disabled = true;
   try {
-    const { cid } = await net.api.createCampaign({ name: $('#new-name').value, premise: $('#new-premise').value, tone: $('#new-tone').value, playerName: $('#new-player').value });
+    const { cid } = await net.api.createCampaign({ universe: $('#new-universe').value, era: $('#new-era').value, open: $('#new-open').checked, name: $('#new-name').value, premise: $('#new-premise').value, tone: $('#new-tone').value, playerName: $('#new-player').value });
     location.hash = `c=${cid}`;
+  } catch (err) { alert(err.message); }
+  btn.disabled = false;
+});
+
+$('#form-universe').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = e.submitter;
+  btn.disabled = true;
+  try {
+    const { universe } = await net.api.universe({ action: 'create', name: $('#nu-name').value, laws: $('#nu-laws').value, playerName: $('#nu-player').value });
+    $('#nu-name').value = '';
+    $('#nu-laws').value = '';
+    location.hash = `u=${universe}`;
   } catch (err) { alert(err.message); }
   btn.disabled = false;
 });
@@ -107,8 +141,21 @@ for (const b of $$('.back')) b.addEventListener('click', () => { location.hash =
 
 const route = () => {
   if (!state.user) return;
-  const m = location.hash.match(/c=([A-Za-z0-9]+)/);
-  if (!m) { stopWatching(); state.cid = null; show('home'); return; }
+  const un = location.hash.match(/^#u=([A-Za-z0-9]+)/);
+  if (!un) closeUniverse();
+  const m = location.hash.match(/^#c=([A-Za-z0-9]+)/);
+  if (!m) { stopWatching(); state.cid = null; }
+  if (un) {
+    show('loading');
+    openUniverse(un[1], state.user.uid, { shown: () => show('universe'), gone: () => { alert('That universe is gone, or you are not in it.'); location.hash = ''; } });
+    return;
+  }
+  if (!m) {
+    show('home');
+    const start = location.hash.match(/^#new=([A-Za-z0-9]+)/);
+    if (start) { wantUniverse = start[1]; renderUniverses(); $('#card-new').scrollIntoView(); $('#new-name').focus(); }
+    return;
+  }
   if (state.cid !== m[1]) openCampaign(m[1]);
 };
 window.addEventListener('hashchange', route);
@@ -405,7 +452,7 @@ const renderSide = () => {
   const me = state.actors[myActorId()];
   $('#tab-sheet').innerHTML = me ? sheetHtml(me, NAMES(me)) : '<p class="muted">No character yet.</p>';
   const pcs = Object.values(state.actors).filter((a) => a.kind === 'pc');
-  $('#tab-party').innerHTML = pcs.map((a) => `<div class="pmember"><b>${esc(a.name)}</b> <small class="muted">L${a.level} ${esc(NAMES(a).race)} ${esc(NAMES(a).cls)}${a.arriving ? ' · not in the story yet' : ''}</small><div class="hpbar ${hpClass(a.hp, a.maxHp)}"><i style="width:${Math.max(0, (100 * a.hp) / a.maxHp)}%"></i><span>${a.hp}/${a.maxHp} · AC ${a.ac}${a.conditions.length ? ` · ${esc(a.conditions.join(', '))}` : ''}</span></div>${a.description ? `<p class="muted">${esc(a.description)}</p>` : ''}</div>`).join('') || '<p class="muted">No one yet.</p>';
+  $('#tab-party').innerHTML = pcs.map((a) => `<div class="pmember"><b>${esc(a.name)}</b> <small class="muted">L${a.level} ${esc(NAMES(a).race)} ${esc(NAMES(a).cls)}${a.arriving ? ' · not in the story yet' : a.left ? ' · has left' : ''}</small><div class="hpbar ${hpClass(a.hp, a.maxHp)}"><i style="width:${Math.max(0, (100 * a.hp) / a.maxHp)}%"></i><span>${a.hp}/${a.maxHp} · AC ${a.ac}${a.conditions.length ? ` · ${esc(a.conditions.join(', '))}` : ''}</span></div>${a.description ? `<p class="muted">${esc(a.description)}</p>` : ''}</div>`).join('') || '<p class="muted">No one yet.</p>';
   renderBook();
   if (document.body.dataset.screen === 'play') renderCombat();
 };
@@ -525,12 +572,25 @@ $('#btn-settings').addEventListener('click', () => {
   $('#set-effort').value = c.settings?.effort || 'medium';
   $('#set-budget').value = c.settings?.dailyBudgetUsd ?? 3;
   $('#set-tone').value = c.tone || '';
+  const sel = $('#set-universe');
+  sel.innerHTML = (c.universeId ? [] : ['<option value="">Not in one yet</option>']).concat(state.universes.filter((u) => !c.universeId || u.id === c.universeId).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`)).join('');
+  sel.value = c.universeId || '';
+  sel.disabled = !!c.universeId;
+  $('#set-era').value = c.era || '';
+  $('#set-canon').checked = c.canon !== false;
+  $('#set-open').checked = !!c.open;
+  showUniverseSettings();
   $('#dlg-settings').showModal();
 });
+
+const showUniverseSettings = () => { for (const el of $$('.in-universe')) el.hidden = !$('#set-universe').value; };
+$('#set-universe').addEventListener('change', showUniverseSettings);
 
 $('#dlg-settings').addEventListener('close', async () => {
   if ($('#dlg-settings').returnValue !== 'save') return;
   try {
-    await net.api.settings({ cid: state.cid, model: $('#set-model').value, effort: $('#set-effort').value, dailyBudgetUsd: Number($('#set-budget').value), tone: $('#set-tone').value });
+    const universe = $('#set-universe').value;
+    if (universe && !state.campaign.universeId) await net.api.universe({ action: 'adopt', universe, cid: state.cid, era: $('#set-era').value });
+    await net.api.settings({ ...(universe ? { era: $('#set-era').value, canon: $('#set-canon').checked, open: $('#set-open').checked } : {}), cid: state.cid, model: $('#set-model').value, effort: $('#set-effort').value, dailyBudgetUsd: Number($('#set-budget').value), tone: $('#set-tone').value });
   } catch (err) { alert(err.message); }
 });

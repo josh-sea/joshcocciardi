@@ -62,6 +62,7 @@ exports.nlPublic = narrative.nlPublic;
 // hash-chained event log; the model narrates and keeps the wiki through tools.
 const lorekeeper = require('./lorekeeper');
 exports.lkCreateCampaign = lorekeeper.lkCreateCampaign;
+exports.lkUniverse = lorekeeper.lkUniverse;
 exports.lkJoin = lorekeeper.lkJoin;
 exports.lkCreateCharacter = lorekeeper.lkCreateCharacter;
 exports.lkBegin = lorekeeper.lkBegin;

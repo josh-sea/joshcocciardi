@@ -34,8 +34,10 @@ a { color: var(--gold2); }
 body[data-screen="loading"] #loading,
 body[data-screen="signin"] #signin,
 body[data-screen="home"] #home,
+body[data-screen="universe"] #universe,
 body[data-screen="builder"] #builder,
 body[data-screen="play"] #play { display: flex; flex-direction: column; height: 100vh; }
+body[data-screen="home"] #home, body[data-screen="universe"] #universe, body[data-screen="builder"] #builder { height: auto; }
 .center { display: none; }
 body[data-screen="loading"] #loading, body[data-screen="signin"] #signin {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: 2rem; text-align: center;
@@ -74,9 +76,20 @@ label { display: grid; gap: .25rem; color: var(--muted); font-size: .9rem; }
 .spacer { flex: 1; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; }
-.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; padding: 1.2rem; max-width: 1200px; margin: 0 auto; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 1rem; padding: 1.2rem; width: 100%; max-width: 1200px; margin: 0 auto; }
+.cols > .card { min-width: 0; }
 .list { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
 .list.tight { gap: .15rem; }
+.urow { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.urow > div { flex: 1 1 11rem; min-width: 0; overflow-wrap: anywhere; }
+.urow small { display: block; }
+.list .urow a.btn { display: inline-block; padding: .5rem .9rem; }
+.laws { white-space: pre-line; overflow-wrap: anywhere; }
+label.check { display: flex; align-items: center; gap: .6rem; }
+label.check input { width: auto; flex: none; }
+button.mini { padding: .1rem .5rem; font-size: .75rem; background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; }
+#u-search { width: 100%; }
+#u-page { margin-top: .8rem; }
 .list a { display: grid; text-decoration: none; color: var(--ink); padding: .6rem .7rem; border: 1px solid var(--line); border-radius: 10px; }
 .list.tight a { display: inline; border: 0; padding: 0; color: var(--gold2); }
 .list a:hover { border-color: var(--gold); }

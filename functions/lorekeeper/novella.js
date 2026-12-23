@@ -47,7 +47,7 @@ FORMAT. The first line is the chapter's title alone: a few words, no number, no 
 
 // What the dice and rules decided, worth telling. Positions on the map, gold
 // totals, turn order and wiki entries are bookkeeping.
-const RESULTS = new Set(['attack', 'spell', 'damage', 'heal', 'check', 'save', 'death_save', 'condition', 'combat', 'move', 'rest', 'time', 'item', 'join']);
+const RESULTS = new Set(['attack', 'spell', 'damage', 'heal', 'check', 'save', 'death_save', 'condition', 'combat', 'move', 'rest', 'time', 'item', 'join', 'leave']);
 
 /* One event as a line for the writer, or null if it is not part of the story. */
 const lineOf = (e) => {

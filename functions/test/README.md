@@ -326,3 +326,13 @@ breaking the chain.
 npx firebase-tools@13 emulators:exec --only firestore --project lk-store-test \
   "node functions/test/lorekeeper-store.test.mjs"
 ```
+
+`lorekeeper-universe.test.cjs`: universes end to end through the real
+callables with a scripted DM: canon flows between a universe's campaigns and
+never into another universe, DM secrets stay home, strikes hold, who may join
+and start what, the shared budget, and removing someone mid-fight.
+
+```sh
+npx firebase-tools@13 emulators:exec --only firestore,database --project lk-universe-test \
+  "node functions/test/lorekeeper-universe.test.cjs"
+```

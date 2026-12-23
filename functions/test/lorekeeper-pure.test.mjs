@@ -521,5 +521,27 @@ console.log('joining late:');
   ok('a fight changes what is asked', /do not call next_turn/.test(brief({ fighting: true })) && !/do not call next_turn/.test(brief()));
 }
 
+// ── canon ──
+console.log('canon:');
+{
+  const C = require('../lorekeeper/canon');
+  const page = await import('../../apps/lorekeeper/js/canon.js');
+  const f = (id, text, o = {}) => ({ id, text, visibility: 'party', links: [], ...o });
+  const docs = [
+    { cid: 'bbbbbbbbbb', slug: 'mill', title: 'The Mill', kind: 'place', aliases: ['Old Mill'], at: 2, facts: [f('f1', 'Rebuilt in stone.')] },
+    { cid: 'aaaaaaaaaa', slug: 'mill', title: 'Mill', kind: 'place', aliases: [], at: 1, facts: [f('f1', 'It stands.'), f('f3', 'It burned.', { supersedes: 'f1' })] },
+    { cid: 'aaaaaaaaaa', slug: 'crow', title: 'Crow', kind: 'npc', aliases: [], at: 3, facts: [f('f1', 'Sings.')] },
+  ];
+  const texts = (p) => (p ? p.facts.map((x) => x.text) : null);
+  eq('older tales first, replaced facts gone', texts(C.fold(docs).mill), ['It burned.', 'Rebuilt in stone.']);
+  eq('a campaign does not hear itself', texts(C.fold(docs, [], { except: 'aaaaaaaaaa' }).mill), ['Rebuilt in stone.']);
+  eq('striking a fact does not bring back what it replaced', texts(C.fold(docs, ['aaaaaaaaaa/mill/f3']).mill), ['Rebuilt in stone.']);
+  eq('striking a campaign takes all of it', Object.keys(C.fold(docs, ['aaaaaaaaaa'])), ['mill']);
+  for (const struck of [[], ['aaaaaaaaaa/mill/f3'], ['aaaaaaaaaa'], ['aaaaaaaaaa/crow/f1']]) eq(`the page agrees (${struck.join() || 'nothing struck'})`, page.fold(docs, struck), C.fold(docs, struck));
+  eq('struck facts can be listed', page.struckFacts(docs, ['aaaaaaaaaa/crow/f1', 'aaaaaaaaaa', 'aaaaaaaaaa/x/f1']), [{ key: 'aaaaaaaaaa/crow/f1', title: 'Crow', text: 'Sings.' }]);
+  eq('secrets are not contributed', C.contribution('aaaaaaaaaa', { slug: 'x', title: 'X', kind: 'npc', aliases: [], facts: [f('f1', 'secret', { visibility: 'dm' })] }), null);
+  ok('a long canon is cut, not dumped', C.describe({ name: 'U', laws: '', campaigns: {}, pages: Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`p${i}`, { slug: `p${i}`, title: `Page ${i}`, kind: 'lore', aliases: [], facts: [f('f1', 'z'.repeat(590))] }])) }, Array.from({ length: 60 }, (_, i) => `p${i}`), '').length < 8000);
+}
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

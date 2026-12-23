@@ -99,12 +99,39 @@ are left out, and nothing is added that did not happen.
 1. Sign in as an admin. On the home screen, save the Anthropic API key once.
    It is stored server-side in `lk_secrets/anthropic` and never sent to a
    browser.
-2. **Start a campaign**: give it a name, a premise and a tone. You get a six-character join
-   code.
+2. **Create a universe**, then **start a campaign** in it: give it a name, a
+   premise and a tone. You get a six-character join code.
 3. Share the code. Each player joins with it (up to 8) and builds a character:
    a race, a class, the standard ability array and class skills.
 4. The campaign's owner presses **Begin the adventure**; the DM builds the opening scene into the wiki and narrates it, then
    everyone takes turns.
+
+### Universes
+
+Every campaign is set in a universe: a world with its own laws and its own
+canon. Nothing crosses from one universe to another.
+
+- **Laws** are what the host writes about how the world works. The DM gets
+  them on every turn and they outrank its habits. The rules engine is still
+  fantasy underneath, so in a world of starships the DM describes a light
+  crossbow as whatever fits.
+- **Canon** is what the campaigns have made true. Facts a party learns go from
+  the campaign's wiki into its universe's canon as they are recorded, and the
+  DM of every other campaign there is told about them, with which campaign
+  they came from and when it is set. A DM's unrevealed secrets stay home.
+- **An owner** can turn that off for a campaign (its facts all leave canon) and
+  can open the table to anyone in the universe.
+- **The host** edits the laws, sets one daily budget for every campaign
+  together, strikes facts or whole campaigns from canon, and removes people.
+  Someone removed leaves every campaign there; ones they ran pass to the host.
+
+Only site admins create universes, because everything in them runs on the site
+owner's API key. Members can start up to 5 campaigns each. A campaign made
+before universes is put into one from its settings, once.
+
+Canon is stored per campaign and page (`lk_universes/{id}/canon`) and put
+together when read, so tables playing at once cannot overwrite each other. See
+`functions/lorekeeper/canon.js` and `universe.js`.
 
 ### Joining late
 
@@ -125,8 +152,8 @@ and the tone.
 
 ## Tests
 
-Six suites in `functions/test/` (see its README): the pure engine, the
-map, the novella and the model loop run in CI; the security rules and the turn commit run against the
+Seven suites in `functions/test/` (see its README): the pure engine, the
+map, the novella and the model loop run in CI; the security rules, the turn commit and universes run against the
 emulators.
 
 ## Rules content

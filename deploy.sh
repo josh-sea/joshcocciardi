@@ -334,7 +334,7 @@ deploy_lorekeeper_functions() {
     log "Deploying Lorekeeper (lk* functions)..."
     cd "$ROOT_DIR"
     firebase deploy --only \
-      functions:lkCreateCampaign,functions:lkJoin,functions:lkCreateCharacter,functions:lkBegin,functions:lkTurn,functions:lkMap,functions:lkMove,functions:lkNovella,functions:lkVerify,functions:lkSettings,functions:lkSetKey,functions:lkKeyStatus \
+      functions:lkCreateCampaign,functions:lkUniverse,functions:lkJoin,functions:lkCreateCharacter,functions:lkBegin,functions:lkTurn,functions:lkMap,functions:lkMove,functions:lkNovella,functions:lkVerify,functions:lkSettings,functions:lkSetKey,functions:lkKeyStatus \
       || fail "Lorekeeper functions deploy failed"
     success "Lorekeeper functions deployed"
 }
