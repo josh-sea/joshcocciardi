@@ -33,26 +33,44 @@
     <header class="top"><h1>Lorekeeper</h1><span class="spacer"></span><span id="whoami" class="muted"></span><button id="btn-signout" class="ghost">Sign out</button></header>
     <div class="cols">
       <div class="card">
+        <h2>Universes</h2>
+        <ul id="universes" class="list"></ul>
+        <p id="no-universes" class="muted" hidden>None yet. A universe is a world with its own laws and history. Every campaign set in it adds to its canon, and nothing crosses into another.</p>
+      </div>
+      <div class="card">
         <h2>Your campaigns</h2>
         <ul id="campaigns" class="list"></ul>
         <p id="no-campaigns" class="muted" hidden>None yet. Join one with a code, or start one.</p>
       </div>
       <div class="card">
-        <h2>Join a table</h2>
+        <h2>Join with a code</h2>
+        <p class="muted">A campaign’s code seats you at its table. A universe’s code lets you in to join or start campaigns there.</p>
         <form id="form-join" class="stack">
           <label>Code <input id="join-code" maxlength="8" autocomplete="off" placeholder="ABC123" required></label>
           <label>Your name <input id="join-name" maxlength="30" required></label>
           <button class="primary">Join</button>
         </form>
       </div>
-      <div class="card admin-only" hidden>
+      <div class="card" id="card-new" hidden>
         <h2>Start a campaign</h2>
         <form id="form-new" class="stack">
+          <label>Universe <select id="new-universe" required></select></label>
           <label>Name <input id="new-name" maxlength="60" required placeholder="The Lantern Road"></label>
           <label>Premise <textarea id="new-premise" maxlength="1200" rows="4" placeholder="A river town where the mill wheel stopped turning the night the miller vanished…"></textarea></label>
+          <label>When it is set <input id="new-era" maxlength="120" placeholder="200 years after the Drowning (optional)"></label>
           <label>Tone <input id="new-tone" maxlength="200" placeholder="heroic adventure, light humour, PG"></label>
           <label>Your name at the table <input id="new-player" maxlength="30" required></label>
+          <label class="check"><input type="checkbox" id="new-open"> Anyone in the universe can join without the code</label>
           <button class="primary">Create</button>
+        </form>
+      </div>
+      <div class="card admin-only" hidden>
+        <h2>Create a universe</h2>
+        <form id="form-universe" class="stack">
+          <label>Name <input id="nu-name" maxlength="60" required placeholder="The Drowned Kingdoms"></label>
+          <label>Its laws <textarea id="nu-laws" maxlength="4000" rows="5" placeholder="Magic is drawn from the tide and fails inland. No one has crossed the western sea. The gods are dead, and people know it."></textarea></label>
+          <label>Your name there <input id="nu-player" maxlength="30" required></label>
+          <button class="primary">Create universe</button>
         </form>
       </div>
       <div class="card admin-only" hidden>
@@ -63,6 +81,42 @@
           <div class="row"><button class="primary">Save key</button><button type="button" id="btn-check-key" class="ghost">Check key</button></div>
           <p id="key-status" class="muted"></p>
         </form>
+      </div>
+    </div>
+  </section>
+
+  <section id="universe" class="screen">
+    <header class="top"><button class="ghost back">←</button><h1 id="u-name"></h1><span class="spacer"></span><span id="u-code" class="code" title="Code to join this universe"></span></header>
+    <p id="u-error" class="error"></p>
+    <div class="cols">
+      <div class="card">
+        <h2>Laws</h2>
+        <p id="u-laws" class="laws"></p>
+        <button id="u-edit" class="ghost" hidden>Edit universe</button>
+        <form id="u-form" class="stack" hidden>
+          <label>Name <input id="u-set-name" maxlength="60" required></label>
+          <label>Laws <textarea id="u-set-laws" maxlength="4000" rows="9"></textarea></label>
+          <label>Daily budget for all its campaigns together (USD) <input id="u-set-budget" type="number" min="0" max="100" step="0.5" required></label>
+          <div class="row"><button class="primary">Save</button><button type="button" id="u-cancel" class="ghost">Cancel</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Campaigns</h2>
+        <ul id="u-campaigns" class="list"></ul>
+        <p><button id="u-new" class="ghost">Start a campaign here</button></p>
+      </div>
+      <div class="card">
+        <h2>Canon</h2>
+        <p class="muted">What every campaign here has made true. It can spoil a campaign you have not played.</p>
+        <input id="u-search" placeholder="Search canon">
+        <div id="u-canon"></div>
+        <div id="u-page"></div>
+        <details id="u-struck" hidden><summary>Struck from canon</summary><ul id="u-struck-list" class="facts"></ul></details>
+      </div>
+      <div class="card">
+        <h2>People</h2>
+        <ul id="u-people" class="list"></ul>
+        <div id="u-gone" hidden></div>
       </div>
     </div>
   </section>
@@ -145,6 +199,10 @@
       <label>Effort <select id="set-effort"><option>low</option><option>medium</option><option>high</option></select></label>
       <label>Daily budget (USD) <input id="set-budget" type="number" min="0" max="100" step="0.5"></label>
       <label>Tone <input id="set-tone" maxlength="200"></label>
+      <label>Universe <select id="set-universe"></select></label>
+      <label class="in-universe">When it is set <input id="set-era" maxlength="120"></label>
+      <label class="check in-universe"><input type="checkbox" id="set-canon"> What happens here becomes canon in the universe</label>
+      <label class="check in-universe"><input type="checkbox" id="set-open"> Anyone in the universe can join without the code</label>
       <div class="row"><button value="cancel" class="ghost">Cancel</button><button id="btn-save-settings" value="save" class="primary">Save</button></div>
     </form>
   </dialog>

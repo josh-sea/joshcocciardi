@@ -17,7 +17,9 @@
 //     /novella/{voice-n}             chapters of the story as prose (members may
 //                                    read)
 //     /spend/{day}                   API spend per day, for the budget
-//   lk_codes/{code}                  join code → campaign (no client read)
+//   lk_universes/{id}                the world campaigns share; see universe.js
+//   lk_codes/{code}                  join code → campaign or universe (no client
+//                                    read)
 //   lk_secrets/anthropic             the API key (no client read or write)
 //
 // Realtime Database (live play):
@@ -29,6 +31,7 @@
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getDatabase } = require('firebase-admin/database');
 const W = require('./wiki');
+const C = require('./canon');
 const ledger = require('./ledger');
 
 const RTDB_URL = process.env.LK_DATABASE_URL || 'https://josh-cocciardi-default-rtdb.firebaseio.com';
@@ -38,6 +41,7 @@ const rtdb = () => getDatabase(undefined, RTDB_URL);
 
 const campaignRef = (cid) => db().collection('lk_campaigns').doc(cid);
 const sub = (cid, name) => campaignRef(cid).collection(name);
+const universeRef = (id) => db().collection('lk_universes').doc(id);
 const liveRef = (cid) => rtdb().ref(`lorekeeper/live/${cid}`);
 
 const readApiKey = async () => {
@@ -71,7 +75,18 @@ const loadWorldData = async (cid) => {
   for (const slug of new Set([...Object.keys(party), ...Object.keys(dm)])) pages[slug] = W.merge(party[slug], dm[slug]);
   const events = recent.docs.map((d) => d.data()).reverse();
   const maps = Object.fromEntries(mapDocs.docs.map((d) => [d.id, d.data()]));
-  return { campaign: { id: cid, ...camp.data() }, actors, pages, events, maps };
+  const campaign = { id: cid, ...camp.data() };
+  return { campaign, actors, pages, events, maps, universe: await loadUniverse(campaign) };
+};
+
+/* The world a campaign is set in, with the canon its other campaigns made. */
+const loadUniverse = async (campaign) => {
+  if (!campaign.universeId) return null;
+  const ref = universeRef(campaign.universeId);
+  const [snap, canon] = await Promise.all([ref.get(), ref.collection('canon').get()]);
+  if (!snap.exists) return null;
+  const u = snap.data();
+  return { name: u.name, laws: u.laws || '', era: campaign.era || '', campaigns: u.campaigns || {}, pages: C.fold(canon.docs.map((d) => d.data()), u.struck, { except: campaign.id }) };
 };
 
 const status = (a) => {
@@ -113,6 +128,9 @@ const commitTurn = async (cid, world, { turnId }) => {
       const { party, dm } = W.split(world.pages[slug]);
       if (party) tx.set(sub(cid, 'wiki').doc(slug), party); else tx.delete(sub(cid, 'wiki').doc(slug));
       if (dm) tx.set(sub(cid, 'wiki_dm').doc(slug), dm); else tx.delete(sub(cid, 'wiki_dm').doc(slug));
+      if (party && cur.universeId && cur.canon !== false) {
+        tx.set(universeRef(cur.universeId).collection('canon').doc(C.contributionId(cid, slug)), { ...C.contribution(cid, world.pages[slug]), at: Date.now() });
+      }
     }
 
     for (const id of world.dirtyMaps) tx.update(sub(cid, 'maps').doc(id), { place: world.maps[id].place });
@@ -161,6 +179,7 @@ const boardChange = async (cid, { uid, World, now = Date.now() }, fn) => {
     const result = fn(world);
     const sealed = ledger.seal(world.events, { headSeq: cur.headSeq || 0, headHash: cur.headHash || ledger.GENESIS });
     for (const e of sealed.events) tx.set(sub(cid, 'events').doc(ledger.docId(e.seq)), e);
+    for (const id of world.dirtyActors) if (actors[id]?.kind === 'pc') tx.set(sub(cid, 'actors').doc(id), JSON.parse(JSON.stringify(actors[id])));
     for (const id of Object.keys(maps)) if (!had.has(id)) tx.set(sub(cid, 'maps').doc(id), maps[id]);
     for (const id of world.dirtyMaps) if (had.has(id) && maps[id]) tx.update(sub(cid, 'maps').doc(id), { place: maps[id].place });
     for (const id of had) if (!maps[id]) tx.delete(sub(cid, 'maps').doc(id));
@@ -168,6 +187,7 @@ const boardChange = async (cid, { uid, World, now = Date.now() }, fn) => {
       board: world.campaign.board ? JSON.parse(JSON.stringify(world.campaign.board)) : null,
       combat: world.campaign.combat ? JSON.parse(JSON.stringify(world.campaign.combat)) : null,
       idCounter: world.counter, headSeq: sealed.headSeq, headHash: sealed.headHash, updatedAt: now,
+      ...(world.extra ? { ...world.extra, 'public.turnOf': turnOfName(world) } : {}),
     });
     return { ok: true, result };
   });
@@ -194,8 +214,22 @@ const releaseLock = async (cid, turnId) =>
     if (snap.exists && snap.data().lock?.turnId === turnId) tx.update(ref, { lock: null });
   });
 
-const addSpend = async (cid, usd) => {
-  await sub(cid, 'spend').doc(dayKey()).set({ usd: FieldValue.increment(usd), turns: FieldValue.increment(1) }, { merge: true });
+const addSpend = async (cid, usd, universeId = null) => {
+  const add = { usd: FieldValue.increment(usd), turns: FieldValue.increment(1) };
+  await Promise.all([sub(cid, 'spend'), ...(universeId ? [universeRef(universeId).collection('spend')] : [])]
+    .map((c) => c.doc(dayKey()).set(add, { merge: true })));
+};
+
+/* Why no more may be spent today, or null. A campaign has its own limit, and
+   a universe has one for all its campaigns, set by the host who pays. */
+const overBudget = async (cid, c) => {
+  const own = c.settings?.dailyBudgetUsd ?? 3;
+  if ((await spentToday(cid)) >= own) return `Today's DM budget ($${own}) is used up. The campaign's owner can raise it in settings.`;
+  if (!c.universeId) return null;
+  const ref = universeRef(c.universeId);
+  const [u, spent] = await Promise.all([ref.get(), ref.collection('spend').doc(dayKey()).get()]);
+  const all = u.data()?.settings?.dailyBudgetUsd ?? 5;
+  return (spent.data()?.usd || 0) >= all ? `Today's budget for the whole universe ($${all}) is used up. Its host can raise it.` : null;
 };
 
 const spentToday = async (cid) => {
@@ -239,6 +273,7 @@ const novellaLock = async (cid, until, now = Date.now()) =>
 
 module.exports = {
   loadChapters, saveChapter, eventsFrom, novellaLock,
+  universeRef, overBudget,
   db, rtdb, campaignRef, sub, liveRef, readApiKey, loadWorldData, commitTurn, boardChange, acquireLock, releaseLock,
   addSpend, spentToday, allEvents, publicCreatures, dayKey, FieldValue, status,
 };

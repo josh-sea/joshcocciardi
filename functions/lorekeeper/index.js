@@ -2,8 +2,12 @@
 // Lorekeeper: Cloud Functions entry points (the AI Dungeon Master at
 // /projects/lorekeeper).
 //
-//   lkCreateCampaign  callable, admin → a new campaign and its join code
-//   lkJoin            callable, signed in → join with a code
+//   lkCreateCampaign  callable, member of a universe → a new campaign in it
+//   lkUniverse        callable → make a universe (admin); add a campaign to it
+//                     (its owner); edit laws and budget, strike canon, remove
+//                     people or let them back (host)
+//   lkJoin            callable, signed in → join a campaign or universe with a
+//                     code, or an open campaign in your universe
 //   lkCreateCharacter callable, member → build a level 1 character (engine
 //                     validates every choice)
 //   lkBegin           callable, owner → session zero: the DM builds the
@@ -38,6 +42,7 @@ const { World, ToolError } = require('./tools');
 const { buildContext } = require('./context');
 const { SYSTEM, SETUP } = require('./prompts');
 const E = require('./entrance');
+const U = require('./universe');
 const N = require('./novella');
 const { runDm, clientFor, describeError, DEFAULT_MODEL, MODELS, EFFORTS } = require('./llm');
 
@@ -80,18 +85,20 @@ const newCode = async () => {
 };
 
 exports.lkCreateCampaign = onCall(OPTS, async (request) => {
-  requireAdmin(request);
-  const uid = request.auth.uid;
+  const uid = requireAuth(request);
+  const universeId = U.idOf(request.data?.universe);
+  const era = cleanText(request.data?.era, 120);
+  const open = request.data?.open === true;
   const name = cleanText(request.data?.name, 60);
   const premise = cleanText(request.data?.premise, 1200);
   const tone = cleanText(request.data?.tone, 200) || 'heroic adventure, light humour, PG';
-  const playerName = cleanText(request.data?.playerName, 30) || 'Dungeon owner';
+  const playerName = cleanText(request.data?.playerName, 30) || 'Someone';
   if (!name) throw new HttpsError('invalid-argument', 'Give the campaign a name.');
   const code = await newCode();
   const ref = S.db().collection('lk_campaigns').doc();
   const now = Date.now();
-  await ref.set({
-    name, premise, tone, code, ownerUid: uid,
+  const campaign = {
+    name, premise, tone, code, ownerUid: uid, universeId, era, open, canon: true,
     members: { [uid]: { name: playerName, characterId: null, joinedAt: now } },
     memberUids: [uid],
     scene: { location: null, day: 1, hour: 8 },
@@ -99,8 +106,16 @@ exports.lkCreateCampaign = onCall(OPTS, async (request) => {
     recentPages: [], public: { creatures: [], turnOf: null }, lock: null, started: false,
     settings: { model: DEFAULT_MODEL, effort: 'medium', dailyBudgetUsd: 3 },
     createdAt: now, updatedAt: now,
+  };
+  await S.db().runTransaction(async (tx) => {
+    const uRef = S.universeRef(universeId);
+    const u = U.readMember(await tx.get(uRef), uid);
+    if (u.banned?.[uid]) throw new HttpsError('permission-denied', 'The host has removed you from this universe.');
+    U.checkRoom(u, uid);
+    tx.set(ref, campaign);
+    tx.set(S.db().collection('lk_codes').doc(code), { cid: ref.id, createdAt: now });
+    tx.update(uRef, { [`campaigns.${ref.id}`]: U.listing(campaign) });
   });
-  await S.db().collection('lk_codes').doc(code).set({ cid: ref.id, createdAt: now });
   return { cid: ref.id, code };
 });
 
@@ -109,20 +124,94 @@ exports.lkJoin = onCall(OPTS, async (request) => {
   const code = cleanText(request.data?.code, 10).toUpperCase().replace(/[^A-Z0-9]/g, '');
   const name = cleanText(request.data?.name, 30);
   if (!name) throw new HttpsError('invalid-argument', 'Tell the table your name.');
-  const link = await S.db().collection('lk_codes').doc(code).get();
-  if (!link.exists) throw new HttpsError('not-found', 'No campaign has that code.');
-  const cid = link.data().cid;
+  let cid;
+  const walkIn = !!request.data?.cid;
+  if (walkIn) cid = cidOf(request.data);
+  else {
+    const link = code ? await S.db().collection('lk_codes').doc(code).get() : null;
+    if (!link?.exists) throw new HttpsError('not-found', 'Nothing has that code.');
+    if (link.data().universe) {
+      const universe = link.data().universe;
+      await S.db().runTransaction(async (tx) => {
+        const ref = S.universeRef(universe);
+        const add = U.admit((await tx.get(ref)).data(), uid, name);
+        if (add) tx.update(ref, add);
+      });
+      return { universe };
+    }
+    cid = link.data().cid;
+  }
   await S.db().runTransaction(async (tx) => {
     const ref = S.campaignRef(cid);
     const c = (await tx.get(ref)).data();
+    if (!c) throw new HttpsError('not-found', 'No such campaign.');
     if (c.members?.[uid]) return;
+    // A table in a universe: whoever sits down is let into the universe too.
+    const uRef = c.universeId ? S.universeRef(c.universeId) : null;
+    const u = uRef ? (await tx.get(uRef)).data() : null;
+    if (walkIn && !(c.open && u?.members?.[uid])) throw new HttpsError('permission-denied', 'That campaign needs a code.');
+    const add = u ? U.admit(u, uid, name) : null;
     if ((c.memberUids || []).length >= 8) throw new HttpsError('resource-exhausted', 'That table is full (8 players).');
     tx.update(ref, {
       [`members.${uid}`]: { name, characterId: null, joinedAt: Date.now() },
       memberUids: S.FieldValue.arrayUnion(uid),
     });
+    if (uRef) tx.update(uRef, { ...add, [`campaigns.${cid}.players`]: (c.memberUids || []).length + 1 });
   });
   return { cid };
+});
+
+const budgetOf = (v) => {
+  const b = Number(v);
+  if (!(b >= 0 && b <= 100)) throw new HttpsError('invalid-argument', 'Budget is 0 to 100 dollars a day.');
+  return b;
+};
+const cleanLaws = (v) => String(v || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000);
+
+exports.lkUniverse = onCall(OPTS, async (request) => {
+  const uid = requireAuth(request);
+  const d = request.data || {};
+  if (d.action === 'create') {
+    // Everything played in a universe runs on the site owner's key.
+    requireAdmin(request);
+    const name = cleanText(d.name, 60);
+    if (!name) throw new HttpsError('invalid-argument', 'Give the universe a name.');
+    const code = await newCode();
+    const ref = S.db().collection('lk_universes').doc();
+    const now = Date.now();
+    const batch = S.db().batch();
+    batch.set(ref, {
+      name, laws: cleanLaws(d.laws), hostUid: uid, code,
+      members: { [uid]: { name: cleanText(d.playerName, 30) || 'Host', joinedAt: now } }, memberUids: [uid],
+      banned: {}, campaigns: {}, struck: [], settings: { dailyBudgetUsd: 5 }, createdAt: now,
+    });
+    batch.set(S.db().collection('lk_codes').doc(code), { universe: ref.id, createdAt: now });
+    await batch.commit();
+    return { universe: ref.id, code };
+  }
+  const id = U.idOf(d.universe);
+  if (d.action === 'adopt') return U.place(cidOf(d), uid, { universeId: id, era: cleanText(d.era, 120), canon: true, open: false });
+  if (d.action === 'edit') {
+    const ref = S.universeRef(id);
+    U.readHost(await ref.get(), uid);
+    const update = {};
+    if (d.name !== undefined) { update.name = cleanText(d.name, 60); if (!update.name) throw new HttpsError('invalid-argument', 'Give the universe a name.'); }
+    if (d.laws !== undefined) update.laws = cleanLaws(d.laws);
+    if (d.dailyBudgetUsd !== undefined) update['settings.dailyBudgetUsd'] = budgetOf(d.dailyBudgetUsd);
+    if (Object.keys(update).length) await ref.update(update);
+    return { ok: true };
+  }
+  if (d.action === 'strike' || d.action === 'restore') return U.strike(id, uid, String(d.key || ''), d.action === 'strike');
+  if (d.action === 'remove') return U.removeMember(id, uid, String(d.uid || ''), World);
+  if (d.action === 'readmit') {
+    const ref = S.universeRef(id);
+    const u = U.readHost(await ref.get(), uid);
+    const who = String(d.uid || '');
+    if (!Object.hasOwn(u.banned || {}, who)) throw new HttpsError('not-found', 'They have not been removed.');
+    await ref.update({ [`banned.${who}`]: S.FieldValue.delete() });
+    return { ok: true };
+  }
+  throw new HttpsError('invalid-argument', 'Unknown universe action.');
 });
 
 exports.lkCreateCharacter = onCall(OPTS, async (request) => {
@@ -163,14 +252,17 @@ exports.lkSettings = onCall(OPTS, async (request) => {
   const settings = { ...c.settings };
   if (d.model !== undefined) { if (!MODELS.includes(d.model)) throw new HttpsError('invalid-argument', 'Unknown model.'); settings.model = d.model; }
   if (d.effort !== undefined) { if (!EFFORTS.includes(d.effort)) throw new HttpsError('invalid-argument', 'Unknown effort.'); settings.effort = d.effort; }
-  if (d.dailyBudgetUsd !== undefined) {
-    const b = Number(d.dailyBudgetUsd);
-    if (!(b >= 0 && b <= 100)) throw new HttpsError('invalid-argument', 'Budget is 0 to 100 dollars a day.');
-    settings.dailyBudgetUsd = b;
-  }
+  if (d.dailyBudgetUsd !== undefined) settings.dailyBudgetUsd = budgetOf(d.dailyBudgetUsd);
   const update = { settings };
   if (d.tone !== undefined) update.tone = cleanText(d.tone, 200);
   await S.campaignRef(cid).update(update);
+  if (c.universeId) {
+    const sits = {};
+    if (d.era !== undefined) sits.era = cleanText(d.era, 120);
+    if (typeof d.open === 'boolean') sits.open = d.open;
+    if (typeof d.canon === 'boolean') sits.canon = d.canon;
+    if (Object.keys(sits).length) await U.place(cid, uid, sits);
+  }
   return { settings };
 });
 
@@ -303,8 +395,8 @@ const runTurn = async ({ cid, uid, mode, text }) => {
   const key = await S.readApiKey();
   if (!key) throw new HttpsError('failed-precondition', 'The site owner has not set an API key yet.');
   const c0 = await loadMember(cid, uid);
-  const budget = c0.settings?.dailyBudgetUsd ?? 3;
-  if ((await S.spentToday(cid)) >= budget) throw new HttpsError('resource-exhausted', `Today's DM budget ($${budget}) is used up. The owner can raise it in settings.`);
+  const over = await S.overBudget(cid, c0);
+  if (over) throw new HttpsError('resource-exhausted', over);
 
   const turnId = crypto.randomUUID();
   const lock = await S.acquireLock(cid, { uid, turnId });
@@ -315,7 +407,7 @@ const runTurn = async ({ cid, uid, mode, text }) => {
     const data = await S.loadWorldData(cid);
     const member = data.campaign.members[uid];
     const actorId = member.characterId;
-    const world = new World({ campaign: data.campaign, actors: data.actors, pages: data.pages, maps: data.maps, uid, turnId });
+    const world = new World({ campaign: data.campaign, actors: data.actors, pages: data.pages, maps: data.maps, universe: data.universe, uid, turnId });
     B.flushTrail(world);
     const actor = actorId ? world.actors[actorId] : null;
     if (mode === 'setup') {
@@ -369,7 +461,7 @@ const runTurn = async ({ cid, uid, mode, text }) => {
     world.log('narration', result.narration.slice(0, 280), { text: result.narration, model: result.servedBy || null });
 
     const committed = await S.commitTurn(cid, world, { turnId });
-    if (result.cost) await S.addSpend(cid, result.cost);
+    if (result.cost) await S.addSpend(cid, result.cost, c0.universeId);
     await live.done({ status: failure ? 'error' : 'done', text: result.narration, error: failure });
     return { ok: !failure, narration: result.narration, headSeq: committed.headSeq, error: failure };
   } catch (e) {
@@ -417,8 +509,8 @@ exports.lkNovella = onCall(TURN_OPTS, async (request) => {
   if (voice !== N.NARRATOR && !pcs.some((a) => a.id === voice)) throw new HttpsError('invalid-argument', 'No such storyteller.');
   const key = await S.readApiKey();
   if (!key) throw new HttpsError('failed-precondition', 'The site owner has not set an API key yet.');
-  const budget = c.settings?.dailyBudgetUsd ?? 3;
-  if ((await S.spentToday(cid)) >= budget) throw new HttpsError('resource-exhausted', `Today's budget ($${budget}) is used up. The owner can raise it in settings.`);
+  const over = await S.overBudget(cid, c);
+  if (over) throw new HttpsError('resource-exhausted', over);
 
   if (!(await S.novellaLock(cid, Date.now() + 5 * 60 * 1000))) throw new HttpsError('aborted', 'A chapter is already being written. It will appear here when it is done.');
   try {
@@ -429,11 +521,11 @@ exports.lkNovella = onCall(TURN_OPTS, async (request) => {
     const pages = (await S.sub(cid, 'wiki').get()).docs.map((d) => d.data());
     const { chapter, cost } = await N.writeChapter({ client: clientFor(key), model: c.settings?.model || DEFAULT_MODEL, campaign: c, pcs, pages, voice, chapters, ...next });
     await S.saveChapter(cid, chapter);
-    if (cost) await S.addSpend(cid, cost);
+    if (cost) await S.addSpend(cid, cost, c.universeId);
     return { done: chapter.open || !N.plan([...chapters.filter((x) => x.n < chapter.n), chapter], events), wrote: chapter.n };
   } catch (e) {
     if (e instanceof HttpsError) throw e;
-    if (e.cost) await S.addSpend(cid, e.cost).catch(() => {});
+    if (e.cost) await S.addSpend(cid, e.cost, c.universeId).catch(() => {});
     console.error('lorekeeper novella failed', e);
     throw new HttpsError('unavailable', e instanceof N.NovellaError ? e.message : `The chapter could not be written: ${describeError(e)}`);
   } finally {

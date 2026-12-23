@@ -48,6 +48,9 @@ await env.withSecurityRulesDisabled(async (ctx) => {
   await setDoc(doc(db, `${c}/maps/map3`), { id: 'map3', name: 'Mill Ford', place: null });
   await setDoc(doc(db, `${c}/novella/narrator-0001`), { n: 1, voice: 'narrator', title: 'Mist', text: 'It rained.' });
   await setDoc(doc(db, `${c}/spend/2026-12-06`), { usd: 1 });
+  await setDoc(doc(db, 'lk_universes/uni1'), { name: 'U', memberUids: [MEMBER], hostUid: MEMBER });
+  await setDoc(doc(db, 'lk_universes/uni1/canon/a__mill'), { title: 'Mill', facts: [] });
+  await setDoc(doc(db, 'lk_universes/uni1/spend/2026-12-06'), { usd: 1 });
   await setDoc(doc(db, 'lk_codes/ABC123'), { cid: CID });
   await setDoc(doc(db, 'lk_secrets/anthropic'), { apiKey: 'sk-ant-secret' });
   await set(ref(ctx.database(), `lorekeeper/live/${CID}`), { status: 'done', text: 'hi' });
@@ -97,6 +100,17 @@ await check('wiki', assertFails(getDoc(doc(s, `${c}/wiki/marta`))));
 await check('the catch-all does not reach lk_ collections', assertFails(setDoc(doc(s, 'lk_anything/x'), { a: 1 })));
 
 console.log('live narration:');
+console.log('universes:');
+await check('members read theirs', assertSucceeds(getDoc(doc(m, 'lk_universes/uni1'))));
+await check('and list theirs', assertSucceeds(getDocs(query(collection(m, 'lk_universes'), where('memberUids', 'array-contains', MEMBER)))));
+await check('and its canon', assertSucceeds(getDocs(collection(m, 'lk_universes/uni1/canon'))));
+await check('not its spend', assertFails(getDoc(doc(m, 'lk_universes/uni1/spend/2026-12-06'))));
+await check('even the host writes nothing', assertFails(setDoc(doc(m, 'lk_universes/uni1'), { hostUid: MEMBER })));
+await check('nor canon', assertFails(setDoc(doc(m, 'lk_universes/uni1/canon/a__mill'), { title: 'x' })));
+await check('strangers cannot read one', assertFails(getDoc(doc(s, 'lk_universes/uni1'))));
+await check('nor list them', assertFails(getDocs(collection(s, 'lk_universes'))));
+await check('nor read canon', assertFails(getDocs(collection(s, 'lk_universes/uni1/canon'))));
+
 const rm = env.authenticatedContext(MEMBER).database();
 await check('signed-in players read the stream', assertSucceeds(get(ref(rm, `lorekeeper/live/${CID}`))));
 await check('nobody writes it', assertFails(set(ref(rm, `lorekeeper/live/${CID}/text`), 'forged')));

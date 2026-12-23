@@ -1396,6 +1396,17 @@ service cloud.firestore {
       match /novella/{id} { allow read: if lkMember(cid); allow write: if false; }
       match /{other}/{id} { allow read, write: if false; }
     }
+    // Universes: the world campaigns share. Members read it and its canon.
+    match /lk_universes/{id} {
+      allow read: if request.auth != null && request.auth.uid in resource.data.memberUids;
+      allow write: if false;
+      match /canon/{page} {
+        allow read: if request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/lk_universes/$(id)).data.memberUids;
+        allow write: if false;
+      }
+      match /{other}/{x} { allow read, write: if false; }
+    }
     match /lk_codes/{code} { allow read, write: if false; }
     match /lk_secrets/{id} { allow read, write: if false; }
 

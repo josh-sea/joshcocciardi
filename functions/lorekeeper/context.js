@@ -8,6 +8,7 @@
 //
 // The message has, in order:
 //   the campaign premise and tone
+//   the universe it is set in: its laws, and canon from its other campaigns
 //   where and when the party is, from the scene and the location's page
 //   the party and anything else on stage, with ids, from the engine
 //   the fight, if there is one: order, whose turn, what they have left
@@ -26,6 +27,7 @@ const R = require('./rules');
 const { hourText } = require('./tools');
 const B = require('./board');
 const entrance = require('./entrance');
+const C = require('./canon');
 
 const MAX_PAGE_CHARS = 9000;
 
@@ -53,11 +55,13 @@ const buildContext = ({ campaign, actors, pages, recent, narrations, actorId, pl
   out.push(`\n# Now\nDay ${sc.day ?? 1}, ${hourText(sc.hour ?? 8)}. Location: ${loc ? loc.title : 'not yet set'}.`);
 
   const list = Object.values(actors);
-  const pcs = list.filter((a) => a.kind === 'pc' && !a.arriving);
-  const waiting = list.filter((a) => a.kind === 'pc' && a.arriving);
+  const pcs = list.filter((a) => a.kind === 'pc' && !a.arriving && !a.left);
+  const waiting = list.filter((a) => a.kind === 'pc' && a.arriving && !a.left);
+  const gone = list.filter((a) => a.kind === 'pc' && a.left && !a.arriving);
   const npcs = list.filter((a) => a.kind === 'npc' && (!a.dead || campaign.combat?.spawned?.includes(a.id)));
   out.push(`\n# Party\n${pcs.map(statLine).join('\n') || '(no characters yet)'}`);
   if (waiting.length) out.push(`Not in the story yet, so leave them out: ${waiting.map((a) => a.name).join(', ')}.`);
+  if (gone.length) out.push(`Their player has left the table, so they are no longer with the party: ${gone.map((a) => a.name).join(', ')}.`);
   if (npcs.length) out.push(`\n# Creatures on stage\n${npcs.map(statLine).join('\n')}`);
 
   const c = campaign.combat;
@@ -89,6 +93,8 @@ const buildContext = ({ campaign, actors, pages, recent, narrations, actorId, pl
   const others = Object.values(pages).filter((p) => !slugs.includes(p.slug)).map((p) => p.title);
   out.push(`\n# Wiki (canon)\n${rendered.join('\n\n') || '(empty: nothing has been recorded yet)'}`);
   if (others.length) out.push(`Other pages exist (use wiki_lookup): ${others.slice(0, 40).join(', ')}${others.length > 40 ? ', ...' : ''}`);
+
+  if (world?.universe) out.push(`\n${C.describe(world.universe, starts, `${text || ''} ${mode === 'setup' ? campaign.premise || '' : ''}`)}`);
 
   if (recent.length) out.push(`\n# Recent log (oldest first)\n${recent.map((e) => `- ${e.summary}`).join('\n')}`);
   if (narrations.length) out.push(`\n# Recent narration (oldest first)\n${narrations.map((n) => `> ${n.replace(/\n+/g, ' ')}`).join('\n')}`);

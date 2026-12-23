@@ -39,7 +39,7 @@ const ICONS = {
   check: '\u{1F3B2}', save: '\u{1F6E1}️', attack: '⚔️', spell: '✨', damage: '\u{1F525}',
   heal: '\u{1F49A}', condition: '\u{1F300}', death_save: '\u{1F480}', combat: '\u{1F6A9}', turn: '⏳',
   item: '\u{1F392}', gold: '\u{1FA99}', xp: '⭐', rest: '\u{1F319}', move: '\u{1F5FA}️', time: '\u{1F570}️',
-  fact: '\u{1F4DC}', session: '\u{1F56F}️', step: '\u{1F463}', join: '\u{1F91D}', board: '\u{1F5FA}️',
+  fact: '\u{1F4DC}', session: '\u{1F56F}️', step: '\u{1F463}', join: '\u{1F91D}', leave: '\u{1F44B}', board: '\u{1F5FA}️',
 };
 
 /* One event as an entry in the table log. */

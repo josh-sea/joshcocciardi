@@ -21,6 +21,7 @@ const SRD = require('./srd');
 const dice = require('./dice');
 const R = require('./rules');
 const W = require('./wiki');
+const C = require('./canon');
 const B = require('./board');
 const { hashOf } = require('./ledger');
 
@@ -244,11 +245,13 @@ const TOOL_NAMES = TOOL_DEFS.map((t) => t.name);
 // ── World ─────────────────────────────────────────────────────────────────
 
 class World {
-  constructor({ campaign, actors, pages, maps = {}, rng = dice.cryptoRng, uid = null, turnId = null, now = Date.now }) {
+  constructor({ campaign, actors, pages, maps = {}, universe = null, rng = dice.cryptoRng, uid = null, turnId = null, now = Date.now }) {
     this.campaign = campaign;
     this.actors = actors;
     this.pages = pages;
     this.maps = maps;
+    this.canon = universe?.pages || {}; // what other campaigns in this universe made true
+    this.universe = universe;
     this.dirtyMaps = new Set();
     this.rng = rng;
     this.uid = uid;
@@ -290,8 +293,9 @@ class World {
     this.events.push({ type, at: this.now(), uid: this.uid, turnId: this.turnId, actor, summary, data });
   }
 
-  /* The party: characters still waiting to enter the story are not in it. */
-  pcs() { return Object.values(this.actors).filter((a) => a.kind === 'pc' && !a.arriving); }
+  /* The party: characters still waiting to enter the story, or whose
+     player has gone, are not in it. */
+  pcs() { return Object.values(this.actors).filter((a) => a.kind === 'pc' && !a.arriving && !a.left); }
 
   /* In a fight, only the creature whose turn it is may act. */
   requireTurn(actor) {
@@ -621,6 +625,7 @@ H.award_xp = (w, i) => {
 H.move_party = (w, i) => {
   const slug = W.slugify(i.place);
   const page = w.pages[slug];
+  if (!page && w.canon[slug]) throw new ToolError(`${w.canon[slug].title} is canon in this universe, but new to this party. record_fact how they find it now, true to that canon, then move_party.`);
   if (!page) throw new ToolError(`There is no wiki page "${i.place}". Record it with record_fact first.`);
   if (page.kind !== 'place') throw new ToolError(`"${page.title}" is not a place.`);
   const from = w.campaign.scene.location;
@@ -690,8 +695,11 @@ const commitment = (slug, fact) => hashOf(slug, { id: fact.id, text: fact.text }
 
 H.record_fact = (w, i) => {
   try {
+    // A page this party opens on something canon keeps its name and kind.
+    const slug = W.slugify(i.title);
+    const known = !w.pages[slug] && Object.hasOwn(w.canon, slug) ? w.canon[slug] : null;
     const { page, fact } = W.addFact(w.pages, {
-      title: i.title, kind: i.kind, text: i.text, visibility: i.visibility, supersedes: i.supersedes, aliases: i.aliases,
+      title: known?.title || i.title, kind: known?.kind || i.kind, text: i.text, visibility: i.visibility, supersedes: i.supersedes, aliases: i.aliases,
     }, { seq: null, day: w.campaign.scene.day, idFor: factIdFor });
     w.dirtyPages.add(page.slug);
     if (fact.visibility === 'party') {
@@ -700,7 +708,7 @@ H.record_fact = (w, i) => {
       w.log('fact', `The DM notes a secret about something (sealed).`, { page: null, sealed: commitment(page.slug, fact) });
     }
     w.pendingFacts.push({ fact, index: w.events.length - 1 });
-    return { page: page.title, fact_id: fact.id, links: fact.links, missing_pages: fact.links.filter((l) => !w.pages[l]) };
+    return { page: page.title, fact_id: fact.id, links: fact.links, missing_pages: fact.links.filter((l) => !w.pages[l] && !w.canon[l]) };
   } catch (e) {
     if (e instanceof W.WikiError) throw new ToolError(e.message);
     throw e;
@@ -723,8 +731,9 @@ H.reveal_fact = (w, i) => {
 
 H.wiki_lookup = (w, i) => {
   const hits = W.search(w.pages, i.query, 'dm');
-  if (!hits.length) return { pages: [], note: 'Nothing recorded. If you invent it now, record_fact it.' };
-  return { pages: hits.map((s) => W.render(w.pages[s], 'dm')) };
+  const canon = W.search(w.canon, i.query, 'party').map((s) => C.render(w.canon[s], w.universe));
+  if (!hits.length && !canon.length) return { pages: [], note: 'Nothing recorded. If you invent it now, record_fact it.' };
+  return { pages: hits.map((s) => W.render(w.pages[s], 'dm')), ...(canon.length ? { canon_from_other_campaigns: canon } : {}) };
 };
 
 H.get_sheet = (w, i) => R.sheetSummary(w.actor(i.actor));

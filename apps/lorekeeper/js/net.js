@@ -66,6 +66,7 @@ const call = (name, timeout = 70000) => async (data) => {
 
 export const api = {
   createCampaign: call('lkCreateCampaign'),
+  universe: call('lkUniverse'),
   join: call('lkJoin'),
   createCharacter: call('lkCreateCharacter'),
   begin: call('lkBegin', 320000),
@@ -79,9 +80,22 @@ export const api = {
   keyStatus: call('lkKeyStatus'),
 };
 
+let mine = [];
+/* The campaigns this player sits in, as last heard. */
+export const campaignIds = () => mine;
 export const watchMyCampaigns = (uid, fn, onErr) =>
   onSnapshot(query(collection(fs, 'lk_campaigns'), where('memberUids', 'array-contains', uid)),
-    (s) => fn(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))), onErr);
+    (s) => { mine = s.docs.map((d) => d.id); fn(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))); }, onErr);
+
+export const watchMyUniverses = (uid, fn, onErr) =>
+  onSnapshot(query(collection(fs, 'lk_universes'), where('memberUids', 'array-contains', uid)),
+    (s) => fn(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name))), onErr);
+
+export const watchUniverse = (id, fn, onErr) =>
+  onSnapshot(doc(fs, 'lk_universes', id), (s) => fn(s.exists() ? { id: s.id, ...s.data() } : null), onErr);
+
+export const watchCanon = (id, fn) =>
+  onSnapshot(collection(fs, 'lk_universes', id, 'canon'), (s) => fn(s.docs.map((d) => d.data())), () => {});
 
 export const watchCampaign = (cid, fn, onErr) =>
   onSnapshot(doc(fs, 'lk_campaigns', cid), (s) => fn(s.exists() ? { id: s.id, ...s.data() } : null), onErr);
