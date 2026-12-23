@@ -11,6 +11,7 @@ import * as net from './net.js';
 import * as O from './options.js';
 import { esc, eventHtml, sheetHtml, pageHtml, paragraphs, hpClass, slugify } from './render.js';
 import { createMapView } from './mapview.js';
+import { NARRATOR, bookOf, bookText, bookEpub, drawCover, fileName, proseHtml, behind } from './book.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -24,6 +25,7 @@ const state = {
   events: [],
   wiki: {},
   maps: {},
+  chapters: [],
   live: null,
   page: null,
   unsub: [],
@@ -112,7 +114,9 @@ window.addEventListener('hashchange', route);
 
 const openCampaign = (cid) => {
   stopWatching();
-  Object.assign(state, { cid, campaign: null, actors: {}, events: [], wiki: {}, maps: {}, live: null, page: null });
+  Object.assign(state, { cid, campaign: null, actors: {}, events: [], wiki: {}, maps: {}, chapters: [], live: null, page: null });
+  $('#book-voice').innerHTML = '';
+  $('#book-error').textContent = '';
   $('#log').innerHTML = '';
   show('loading');
   state.unsub.push(net.watchCampaign(cid, (c) => {
@@ -125,9 +129,10 @@ const openCampaign = (cid) => {
     renderPlay();
   }, () => { alert('You are not in that campaign.'); location.hash = ''; }));
   state.unsub.push(net.watchActors(cid, (a) => { state.actors = a; renderSide(); renderLobby(); renderMap(); }));
-  state.unsub.push(net.watchEvents(cid, (ev) => { state.events = ev; renderLog(); renderLobby(); renderTurnBox(); }));
+  state.unsub.push(net.watchEvents(cid, (ev) => { state.events = ev; renderLog(); renderLobby(); renderTurnBox(); renderBook(); }));
   state.unsub.push(net.watchWiki(cid, (w) => { state.wiki = w; renderWiki(); }));
   state.unsub.push(net.watchMaps(cid, (m) => { state.maps = m; renderMap(); if ($('#dlg-maps').open) renderMapList(); }));
+  state.unsub.push(net.watchNovella(cid, (ch) => { state.chapters = ch; renderBook(); }));
   state.unsub.push(net.watchLive(cid, (l) => { state.live = l; renderLive(); }));
 };
 
@@ -395,8 +400,86 @@ const renderSide = () => {
   $('#tab-sheet').innerHTML = me ? sheetHtml(me, NAMES(me)) : '<p class="muted">No character yet.</p>';
   const pcs = Object.values(state.actors).filter((a) => a.kind === 'pc');
   $('#tab-party').innerHTML = pcs.map((a) => `<div class="pmember"><b>${esc(a.name)}</b> <small class="muted">L${a.level} ${esc(NAMES(a).race)} ${esc(NAMES(a).cls)}</small><div class="hpbar ${hpClass(a.hp, a.maxHp)}"><i style="width:${Math.max(0, (100 * a.hp) / a.maxHp)}%"></i><span>${a.hp}/${a.maxHp} · AC ${a.ac}${a.conditions.length ? ` · ${esc(a.conditions.join(', '))}` : ''}</span></div>${a.description ? `<p class="muted">${esc(a.description)}</p>` : ''}</div>`).join('') || '<p class="muted">No one yet.</p>';
+  renderBook();
   if (document.body.dataset.screen === 'play') renderCombat();
 };
+
+// ── The book ──────────────────────────────────────────────────────────────
+
+const book = { writing: null, open: new Set() };
+
+const myBook = () => bookOf({ campaign: state.campaign, actors: state.actors, chapters: state.chapters, voice: $('#book-voice').value || NARRATOR });
+
+const renderBook = () => {
+  if (!state.campaign) return;
+  const sel = $('#book-voice');
+  const pcs = Object.values(state.actors).filter((a) => a.kind === 'pc');
+  const voices = [[NARRATOR, 'A narrator'], ...pcs.map((a) => [a.id, `${a.name}, in their own words`])];
+  const html = voices.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('');
+  if (sel.dataset.html !== html || !sel.options.length) {
+    const was = sel.value;
+    sel.innerHTML = html;
+    sel.dataset.html = html;
+    if (voices.some(([v]) => v === was)) sel.value = was;
+  }
+  const b = myBook();
+  const more = behind(b.chapters, state.events);
+  const btn = $('#book-write');
+  btn.disabled = !!book.writing || !more;
+  btn.textContent = book.writing ? 'Writing…' : !b.chapters.length ? 'Write the story so far' : more ? 'Add what happened since' : 'Up to date';
+  sel.disabled = !!book.writing;
+  $('#book-epub').hidden = $('#book-text').hidden = !b.chapters.length;
+  $('#book-status').textContent = book.writing || (!begun() ? 'The story starts when the adventure does.' : '');
+  $('#book-pages').innerHTML = b.chapters.map((c) => `<details data-n="${c.n}"${book.open.has(c.n) ? ' open' : ''}><summary>${c.n}. ${esc(c.title)}${c.open ? ' <small>still being lived</small>' : ''}</summary><div class="prose">${proseHtml(c.text)}</div></details>`).join('');
+};
+
+$('#book-pages').addEventListener('toggle', (e) => {
+  const n = Number(e.target.dataset.n);
+  if (e.target.open) book.open.add(n); else book.open.delete(n);
+}, true);
+$('#book-voice').addEventListener('change', () => { book.open.clear(); renderBook(); });
+
+$('#book-write').addEventListener('click', async () => {
+  const cid = state.cid;
+  const voice = $('#book-voice').value;
+  $('#book-error').textContent = '';
+  let n = 0;
+  try {
+    for (let done = false; !done;) {
+      book.writing = `Writing${n ? ` the next chapter (${n} done)` : ''}… Each chapter takes a minute or two. Keep this page open.`;
+      renderBook();
+      const r = await net.api.novella({ cid, voice });
+      done = r.done || state.cid !== cid;
+      n += 1;
+    }
+  } catch (err) { if (state.cid === cid) $('#book-error').textContent = err.message; }
+  book.writing = null;
+  renderBook();
+});
+
+/* The share sheet on a phone (Books, Files, a message), a download elsewhere. */
+const saveFile = async (blob, name) => {
+  const file = new File([blob], name, { type: blob.type });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (err) { if (err.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+$('#book-epub').addEventListener('click', async () => {
+  try {
+    const b = myBook();
+    await saveFile(new Blob([bookEpub(b, { cover: await drawCover(b) })], { type: 'application/epub+zip' }), fileName(b, 'epub'));
+  } catch (err) { $('#book-error').textContent = `The e-book could not be made: ${err.message}`; }
+});
+$('#book-text').addEventListener('click', () => {
+  const b = myBook();
+  saveFile(new Blob([bookText(b)], { type: 'text/plain' }), fileName(b, 'txt'));
+});
 
 const renderWiki = () => {
   const q = $('#wiki-search').value.trim().toLowerCase();

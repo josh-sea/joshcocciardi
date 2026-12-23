@@ -267,7 +267,7 @@ firebase emulators:exec --only firestore --project josh-cocciardi \
 
 Lorekeeper is the AI Dungeon Master. Its promise is that the model tells the
 story while every number (dice, hit points, slots, gold, XP, the log) belongs
-to a deterministic engine the model can only call, never edit. Five suites
+to a deterministic engine the model can only call, never edit. Six suites
 check that promise from the inside out.
 
 `lorekeeper-pure.test.mjs`: dice, the rules engine, the hash-chained log, the
@@ -286,6 +286,15 @@ install, no network. Runs in CI. `--show` prints the map text the DM gets.
 
 ```sh
 node functions/test/lorekeeper-board.test.mjs
+```
+
+`lorekeeper-novella.test.mjs`: the story as prose: which turns make a chapter,
+that the writer is shown the players' words and results but no DM secret or
+later discovery, reading its answer, and the e-book file. Fake client, no
+install, no network. Runs in CI. `--epub out.epub` saves a sample book.
+
+```sh
+node functions/test/lorekeeper-novella.test.mjs
 ```
 
 `lorekeeper-loop.test.mjs`: the DM model's tool loop against a fake Messages

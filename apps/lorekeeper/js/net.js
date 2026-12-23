@@ -72,6 +72,7 @@ export const api = {
   turn: call('lkTurn', 320000),
   map: call('lkMap'),
   move: call('lkMove'),
+  novella: call('lkNovella', 320000),
   verify: call('lkVerify', 130000),
   settings: call('lkSettings'),
   setKey: call('lkSetKey'),
@@ -96,5 +97,8 @@ export const watchWiki = (cid, fn) =>
 
 export const watchMaps = (cid, fn) =>
   onSnapshot(collection(fs, 'lk_campaigns', cid, 'maps'), (s) => fn(Object.fromEntries(s.docs.map((d) => [d.id, d.data()]))), () => {});
+
+export const watchNovella = (cid, fn) =>
+  onSnapshot(collection(fs, 'lk_campaigns', cid, 'novella'), (s) => fn(s.docs.map((d) => d.data()).sort((a, b) => a.n - b.n)), () => {});
 
 export const watchLive = (cid, fn) => onValue(ref(rtdb, `lorekeeper/live/${cid}`), (s) => fn(s.val()));

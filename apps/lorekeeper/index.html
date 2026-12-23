@@ -114,11 +114,19 @@
       </div>
       <aside class="side">
         <nav class="tabs">
-          <button data-tab="sheet" class="on">Sheet</button><button data-tab="party">Party</button><button data-tab="wiki">Wiki</button><button data-tab="ledger">Ledger</button>
+          <button data-tab="sheet" class="on">Sheet</button><button data-tab="party">Party</button><button data-tab="wiki">Wiki</button><button data-tab="book">Book</button><button data-tab="ledger">Ledger</button>
         </nav>
         <div id="tab-sheet" class="tab"></div>
         <div id="tab-party" class="tab" hidden></div>
         <div id="tab-wiki" class="tab" hidden><input id="wiki-search" placeholder="Search the wiki"><div id="wiki-list"></div><div id="wiki-page"></div></div>
+        <div id="tab-book" class="tab" hidden>
+          <p class="muted">Your adventure as a novella. What you typed becomes what your character said and did, and the dice and rules talk is left out.</p>
+          <label>Told by <select id="book-voice"></select></label>
+          <div class="row wrap"><button id="book-write" class="primary">Write the story so far</button><button id="book-epub" class="ghost" hidden>Save as e-book</button><button id="book-text" class="ghost" hidden>Save as text</button></div>
+          <p id="book-status" class="muted" role="status"></p>
+          <p id="book-error" class="error"></p>
+          <div id="book-pages" class="book"></div>
+        </div>
         <div id="tab-ledger" class="tab" hidden>
           <p>Every roll, change and fact is an event in an append-only log. Each event carries the hash of the one before it, so no past event can be edited, dropped or reordered without breaking the chain.</p>
           <p id="ledger-head" class="mono"></p>

@@ -11,6 +11,8 @@
 //   lkTurn            callable, member with a character → one player turn
 //   lkMap             callable, owner → add, show, put away or delete a map
 //   lkMove            callable, member → walk your own token (no model call)
+//   lkNovella         callable, member with a character → write the next
+//                     chapter of the story as prose
 //   lkVerify          callable, member → walk the event log's hash chain
 //   lkSettings        callable, owner → model, effort, daily budget, tone
 //   lkSetKey          callable, admin → store the Anthropic API key
@@ -34,6 +36,7 @@ const ledger = require('./ledger');
 const { World, ToolError } = require('./tools');
 const { buildContext } = require('./context');
 const { SYSTEM, SETUP } = require('./prompts');
+const N = require('./novella');
 const { runDm, clientFor, describeError, DEFAULT_MODEL, MODELS, EFFORTS } = require('./llm');
 
 const OPTS = { cors: true, memory: '256MiB', timeoutSeconds: 60 };
@@ -380,4 +383,42 @@ exports.lkTurn = onCall(TURN_OPTS, async (request) => {
   if (!c.started) throw new HttpsError('failed-precondition', 'The adventure has not begun yet.');
   if (!c.members[uid].characterId) throw new HttpsError('failed-precondition', 'Make a character first.');
   return runTurn({ cid, uid, mode: 'turn', text });
+});
+
+// ── The novella ───────────────────────────────────────────────────────────
+
+/* Writes the next chapter in one voice and says whether more is waiting. The
+   page calls it until `done`, so a long campaign never outlives one call. */
+exports.lkNovella = onCall(TURN_OPTS, async (request) => {
+  const uid = requireAuth(request);
+  const cid = cidOf(request.data);
+  const c = await loadMember(cid, uid);
+  if (!c.members[uid].characterId) throw new HttpsError('failed-precondition', 'Make a character first.');
+  const pcs = (await S.sub(cid, 'actors').get()).docs.map((d) => d.data()).filter((a) => a.kind === 'pc');
+  const voice = String(request.data?.voice || N.NARRATOR);
+  if (voice !== N.NARRATOR && !pcs.some((a) => a.id === voice)) throw new HttpsError('invalid-argument', 'No such storyteller.');
+  const key = await S.readApiKey();
+  if (!key) throw new HttpsError('failed-precondition', 'The site owner has not set an API key yet.');
+  const budget = c.settings?.dailyBudgetUsd ?? 3;
+  if ((await S.spentToday(cid)) >= budget) throw new HttpsError('resource-exhausted', `Today's budget ($${budget}) is used up. The owner can raise it in settings.`);
+
+  if (!(await S.novellaLock(cid, Date.now() + 5 * 60 * 1000))) throw new HttpsError('aborted', 'A chapter is already being written. It will appear here when it is done.');
+  try {
+    const chapters = await S.loadChapters(cid, voice);
+    const events = await S.eventsFrom(cid, N.fromSeqOf(chapters));
+    const next = N.plan(chapters, events);
+    if (!next) return { done: true, wrote: null };
+    const pages = (await S.sub(cid, 'wiki').get()).docs.map((d) => d.data());
+    const { chapter, cost } = await N.writeChapter({ client: clientFor(key), model: c.settings?.model || DEFAULT_MODEL, campaign: c, pcs, pages, voice, chapters, ...next });
+    await S.saveChapter(cid, chapter);
+    if (cost) await S.addSpend(cid, cost);
+    return { done: chapter.open || !N.plan([...chapters.filter((x) => x.n < chapter.n), chapter], events), wrote: chapter.n };
+  } catch (e) {
+    if (e instanceof HttpsError) throw e;
+    if (e.cost) await S.addSpend(cid, e.cost).catch(() => {});
+    console.error('lorekeeper novella failed', e);
+    throw new HttpsError('unavailable', e instanceof N.NovellaError ? e.message : `The chapter could not be written: ${describeError(e)}`);
+  } finally {
+    await S.novellaLock(cid, null).catch(() => {});
+  }
 });

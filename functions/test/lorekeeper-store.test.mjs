@@ -142,5 +142,23 @@ await S.sub(CID, 'events').doc(L.docId(victim.seq)).update({ summary: victim.sum
 const tampered = L.verify(await S.allEvents(CID));
 ok('editing a stored roll breaks the chain at that event', !tampered.ok && tampered.at === victim.seq, JSON.stringify(tampered));
 
+console.log('the novella:');
+{
+  const t = Date.now();
+  ok('one chapter is written at a time', (await S.novellaLock(CID, t + 1000, t)) && !(await S.novellaLock(CID, t + 1000, t)));
+  ok('and it does not hold up play', (await S.campaignRef(CID).get()).data().lock === null);
+  await S.novellaLock(CID, null);
+  ok('let go, it can be taken again', await S.novellaLock(CID, t + 1000, t));
+  const ch = (voice, n, text) => S.saveChapter(CID, { voice, n, title: 'T', text, fromSeq: 1, toSeq: 2, open: true });
+  for (const n of [10, 2, 1]) await ch('narrator', n, 'old');
+  await ch('p1', 1, 'mine');
+  await ch('narrator', 10, 'new');
+  const got = await S.loadChapters(CID, 'narrator');
+  ok('one voice, in order, the last one replaced', got.map((c) => c.n).join() === '1,2,10' && got[2].text === 'new');
+  const all = await S.allEvents(CID);
+  const from = await S.eventsFrom(CID, 3);
+  ok('reads the log from an event on', from.length === all.length - 2 && from[0].seq === 3);
+}
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);
