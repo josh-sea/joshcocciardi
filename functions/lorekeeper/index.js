@@ -8,7 +8,8 @@
 //                     validates every choice)
 //   lkBegin           callable, owner → session zero: the DM builds the
 //                     opening scene into the wiki and narrates it
-//   lkTurn            callable, member with a character → one player turn
+//   lkTurn            callable, member with a character → one player turn. The
+//                     first turn of someone who joined late is their entrance
 //   lkMap             callable, owner → add, show, put away or delete a map
 //   lkMove            callable, member → walk your own token (no model call)
 //   lkNovella         callable, member with a character → write the next
@@ -36,6 +37,7 @@ const ledger = require('./ledger');
 const { World, ToolError } = require('./tools');
 const { buildContext } = require('./context');
 const { SYSTEM, SETUP } = require('./prompts');
+const E = require('./entrance');
 const N = require('./novella');
 const { runDm, clientFor, describeError, DEFAULT_MODEL, MODELS, EFFORTS } = require('./llm');
 
@@ -143,6 +145,9 @@ exports.lkCreateCharacter = onCall(OPTS, async (request) => {
       throw e;
     }
     sheet.description = cleanText(d.description, 300);
+    // Made after the start, or while the opening is being written: they wait
+    // outside the story for their entrance.
+    sheet.arriving = !!c.started || (c.lock?.until || 0) > Date.now();
     tx.set(S.sub(cid, 'actors').doc(id), sheet);
     tx.update(ref, { idCounter: (c.idCounter || 0) + 1, [`members.${uid}.characterId`]: id });
     return { id };
@@ -312,8 +317,21 @@ const runTurn = async ({ cid, uid, mode, text }) => {
     const actorId = member.characterId;
     const world = new World({ campaign: data.campaign, actors: data.actors, pages: data.pages, maps: data.maps, uid, turnId });
     B.flushTrail(world);
-    B.seatParty(world);
     const actor = actorId ? world.actors[actorId] : null;
+    if (mode === 'setup') {
+      // Everyone made by now is in the opening scene.
+      for (const a of Object.values(world.actors)) if (a.kind === 'pc') { a.arriving = false; world.touch(a); }
+    } else if (actor) {
+      const old = Object.values(world.actors).filter((a) => a.kind === 'pc' && typeof a.arriving !== 'boolean');
+      if (old.length) {
+        const all = await S.allEvents(cid);
+        for (const a of old) { a.arriving = E.isWaiting(a, data.campaign.members[a.ownerUid], all); world.touch(a); }
+      }
+      if (actor.arriving) mode = 'enter';
+    }
+    if (mode === 'turn' && !text) throw new HttpsError('invalid-argument', 'Say what you do.');
+    if (mode === 'enter') E.enter(world, actor);
+    B.seatParty(world);
     live = liveWriter(cid, { turnId, uid, who: actor?.name || member.name, mode });
     await live.start();
 
@@ -321,7 +339,7 @@ const runTurn = async ({ cid, uid, mode, text }) => {
       world.log('session', 'Session zero: the Dungeon Master sets the scene.', { premise: data.campaign.premise });
       world.campaign.started = true;
       world.campaignDirty = true;
-    } else {
+    } else if (text) {
       world.log('say', `${actor ? actor.name : member.name}: ${text}`, { text, player: member.name }, actorId || null);
     }
 
@@ -343,8 +361,9 @@ const runTurn = async ({ cid, uid, mode, text }) => {
       });
     } catch (e) {
       failure = describeError(e);
-      // An opening that fails saves nothing, so the owner can press Begin again.
+      // An opening or an entrance that fails saves nothing, so it can be tried again.
       if (mode === 'setup') throw new HttpsError('unavailable', `The DM could not start: ${failure}`);
+      if (mode === 'enter') throw new HttpsError('unavailable', `The entrance could not be written: ${failure}`);
       result = { narration: `(The DM was interrupted: ${failure} Anything already rolled stands.)`, cost: 0, trace: [] };
     }
     world.log('narration', result.narration.slice(0, 280), { text: result.narration, model: result.servedBy || null });
@@ -378,7 +397,6 @@ exports.lkTurn = onCall(TURN_OPTS, async (request) => {
   const uid = requireAuth(request);
   const cid = cidOf(request.data);
   const text = String(request.data?.text || '').trim().slice(0, 1500);
-  if (!text) throw new HttpsError('invalid-argument', 'Say what you do.');
   const c = await loadMember(cid, uid);
   if (!c.started) throw new HttpsError('failed-precondition', 'The adventure has not begun yet.');
   if (!c.members[uid].characterId) throw new HttpsError('failed-precondition', 'Make a character first.');
@@ -394,7 +412,7 @@ exports.lkNovella = onCall(TURN_OPTS, async (request) => {
   const cid = cidOf(request.data);
   const c = await loadMember(cid, uid);
   if (!c.members[uid].characterId) throw new HttpsError('failed-precondition', 'Make a character first.');
-  const pcs = (await S.sub(cid, 'actors').get()).docs.map((d) => d.data()).filter((a) => a.kind === 'pc');
+  const pcs = (await S.sub(cid, 'actors').get()).docs.map((d) => d.data()).filter((a) => a.kind === 'pc' && !a.arriving);
   const voice = String(request.data?.voice || N.NARRATOR);
   if (voice !== N.NARRATOR && !pcs.some((a) => a.id === voice)) throw new HttpsError('invalid-argument', 'No such storyteller.');
   const key = await S.readApiKey();

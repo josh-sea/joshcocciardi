@@ -468,5 +468,58 @@ console.log('render:');
   ok('superseded facts are struck through', /class="past">Sound/.test(page));
 }
 
+// ── joining late ──
+console.log('joining late:');
+{
+  const E = require('../lorekeeper/entrance');
+  const page = await import('../../apps/lorekeeper/js/entrance.js');
+  const late = (o = {}) => ({ ...cleric(), ...o });
+  const open = { type: 'narration', at: 100, data: { model: 'm' } };
+  const said = { type: 'say', at: 200, actor: 'p4' };
+  const cases = [
+    ['flagged as waiting', late({ arriving: true }), { joinedAt: 1 }, [], true],
+    ['flagged as entered', late({ arriving: false }), { joinedAt: 500 }, [open], false],
+    ['old sheet, joined after the opening', late(), { joinedAt: 150 }, [open], true],
+    ['old sheet, joined before it', late(), { joinedAt: 50 }, [open], false],
+    ['old sheet, already acted', late(), { joinedAt: 150 }, [open, said], false],
+    ['old sheet, not begun', late(), { joinedAt: 150 }, [], false],
+    ['no character', null, {}, [open], false],
+    ['a creature', goblin(), {}, [open], false],
+  ];
+  for (const [name, a, m, ev, want] of cases) {
+    eq(name, E.isWaiting(a, m, ev), want);
+    eq(`${name}, on the page`, page.isWaiting(a, m, ev), want);
+  }
+
+  const world = (combat = null, ...faces) => {
+    const p1 = { ...fighter(), arriving: false }, p2 = { ...rogue(), arriving: false };
+    R.awardXp(p1, 1000); R.awardXp(p2, 400);
+    return new T.World({ campaign: { scene: { location: null, day: 1, hour: 8 }, combat, idCounter: 4 }, actors: { p1, p2, p4: late({ arriving: true }), m1: goblin() }, pages: {}, rng: rig(...faces), uid: 'u4', turnId: 't' });
+  };
+  const w = world();
+  eq('waiting, they are not in the party', w.pcs().map((p) => p.id), ['p1', 'p2']);
+  T.dispatch(w, 'award_xp', { amount_each: 10, reason: 'x' });
+  eq('and earn nothing', w.actors.p4.xp, 0);
+  const ctx = () => buildContext({ campaign: { ...w.campaign, name: 'T', premise: 'P' }, actors: w.actors, pages: {}, recent: [], narrations: [], actorId: 'p1', playerName: 'J', text: 'I wait' });
+  ok('the DM is told to leave them out', /Not in the story yet, so leave them out: Oswin/.test(ctx()) && !/p4: Oswin/.test(ctx()));
+  E.enter(w, w.actors.p4);
+  eq('entering brings them to the lowest experience', [w.actors.p4.xp, w.actors.p4.level], [410, w.actors.p2.level]);
+  eq('at full health for that level', w.actors.p4.hp, w.actors.p4.maxHp);
+  ok('is logged', w.events.some((e) => e.type === 'join' && /Oswin joins the party at level 2/.test(e.summary)));
+  ok('and puts them in the party', /p4: Oswin/.test(ctx()) && !/Not in the story yet/.test(ctx()));
+
+  const fight = () => ({ id: 'c1', round: 2, turn: 1, order: [{ id: 'p1', total: 18 }, { id: 'm1', total: 12 }, { id: 'p2', total: 5 }], spawned: ['m1'], used: { attacks: 0, action: false } });
+  for (const [face, at] of [[20, 0], [15, 1], [10, 2], [2, 3]]) {
+    const f = world(fight(), face);
+    E.enter(f, f.actors.p4);
+    eq(`rolling ${face} puts them at place ${at}`, f.campaign.combat.order.findIndex((o) => o.id === 'p4'), at);
+    eq('  and the turn stays with its owner', f.campaign.combat.order[f.campaign.combat.turn].id, 'm1');
+  }
+  const brief = (o) => E.brief({ actor: late({ description: 'A quiet dwarf.' }), playerName: 'Sam', text: '', fighting: false, ...o });
+  ok('an empty arrival is left to the DM', /leaves the manner of it to you/.test(brief()) && /A quiet dwarf/.test(brief()));
+  ok('a told arrival is passed on', /I fall from the roof/.test(brief({ text: 'I fall from the roof' })));
+  ok('a fight changes what is asked', /do not call next_turn/.test(brief({ fighting: true })) && !/do not call next_turn/.test(brief()));
+}
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

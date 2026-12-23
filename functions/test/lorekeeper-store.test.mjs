@@ -160,5 +160,15 @@ console.log('the novella:');
   ok('reads the log from an event on', from.length === all.length - 2 && from[0].seq === 3);
 }
 
+console.log('a character made while a turn runs:');
+{
+  await S.acquireLock(CID, { uid: 'u1', turnId: 'tid' });
+  const { world } = await turn('tid', null, []);
+  const next = world.counter + 1;
+  await S.campaignRef(CID).update({ idCounter: next });
+  await S.commitTurn(CID, world, { turnId: 'tid' });
+  ok('the id they took is not handed out again', (await S.campaignRef(CID).get()).data().idCounter === next);
+}
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

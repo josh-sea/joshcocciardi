@@ -25,6 +25,7 @@ const W = require('./wiki');
 const R = require('./rules');
 const { hourText } = require('./tools');
 const B = require('./board');
+const entrance = require('./entrance');
 
 const MAX_PAGE_CHARS = 9000;
 
@@ -36,7 +37,7 @@ const statLine = (a) => {
     const dying = a.hp <= 0 ? (a.death.dead ? ', DEAD' : a.death.stable ? ', stable at 0' : `, DYING (${a.death.successes}S/${a.death.failures}F)`) : '';
     const slots = s.slotsLeft ? `, slots left ${s.slotsLeft.map((n, i) => `L${i + 1}:${n}`).join(' ')}` : '';
     const spells = s.spells?.length ? `, spells ${s.spells.join(', ')}` : '';
-    return `- ${a.id}: ${a.name}, level ${a.level} ${a.race} ${a.cls}, ${hp}, AC ${s.ac}${cond}${dying}; weapons ${s.weapons.join(', ')}${spells}${slots}; ${a.gold} gp; carries ${(a.inventory || []).map((i) => (i.qty > 1 ? `${i.name} x${i.qty}` : i.name)).join(', ')}`;
+    return `- ${a.id}: ${a.name}, level ${a.level} ${a.race} ${a.cls}, ${hp}, AC ${s.ac}${cond}${dying}; weapons ${s.weapons.join(', ')}${spells}${slots}; ${a.gold} gp; carries ${(a.inventory || []).map((i) => (i.qty > 1 ? `${i.name} x${i.qty}` : i.name)).join(', ')}${a.description ? `; about them: ${a.description}` : ''}`;
   }
   return `- ${a.id}: ${a.name} (${a.monster}), ${a.dead ? 'DEAD' : `${hp}, AC ${s.ac}${cond}; attacks ${s.attacks.join(', ')}`}`;
 };
@@ -52,9 +53,11 @@ const buildContext = ({ campaign, actors, pages, recent, narrations, actorId, pl
   out.push(`\n# Now\nDay ${sc.day ?? 1}, ${hourText(sc.hour ?? 8)}. Location: ${loc ? loc.title : 'not yet set'}.`);
 
   const list = Object.values(actors);
-  const pcs = list.filter((a) => a.kind === 'pc');
+  const pcs = list.filter((a) => a.kind === 'pc' && !a.arriving);
+  const waiting = list.filter((a) => a.kind === 'pc' && a.arriving);
   const npcs = list.filter((a) => a.kind === 'npc' && (!a.dead || campaign.combat?.spawned?.includes(a.id)));
   out.push(`\n# Party\n${pcs.map(statLine).join('\n') || '(no characters yet)'}`);
+  if (waiting.length) out.push(`Not in the story yet, so leave them out: ${waiting.map((a) => a.name).join(', ')}.`);
   if (npcs.length) out.push(`\n# Creatures on stage\n${npcs.map(statLine).join('\n')}`);
 
   const c = campaign.combat;
@@ -92,6 +95,8 @@ const buildContext = ({ campaign, actors, pages, recent, narrations, actorId, pl
 
   if (mode === 'setup') {
     out.push('\n# Session zero\nNo one has acted yet. Open the campaign.');
+  } else if (mode === 'enter') {
+    out.push(`\n${entrance.brief({ actor: actors[actorId], playerName, text: String(text || '').slice(0, 1500), fighting: !!campaign.combat })}`);
   } else {
     const who = actors[actorId];
     out.push(`\n# Acting now\n${who ? `${who.name} (${who.id})` : 'A player with no character'}, played by ${playerName || 'a player'}, says:\n"""\n${String(text).slice(0, 1500)}\n"""`);

@@ -106,6 +106,19 @@ are left out, and nothing is added that did not happen.
 4. The campaign's owner presses **Begin the adventure**; the DM builds the opening scene into the wiki and narrates it, then
    everyone takes turns.
 
+### Joining late
+
+Someone can join with the code after the adventure has begun. Their character
+waits outside the story: the DM leaves them out, and they earn no experience
+and take no part in fights. Their player reads the log, says how they arrive
+(or leaves it empty for the DM to decide) and presses **Enter**. The engine
+brings them up to the experience of the party's least experienced member,
+puts them on the map and, if a fight is on, into the turn order. The DM then
+writes them into the scene the party is in and records who they are in the
+wiki. An entrance that fails saves nothing, so it can be tried again.
+
+The rules are in `functions/lorekeeper/entrance.js`.
+
 Settings (owner only): the model (Opus 5.5 by default, or Sonnet 5.5 or
 Haiku 5.5), effort (medium by default), a daily spend limit ($3 by default)
 and the tone.

@@ -12,7 +12,7 @@ export const NARRATOR = 'narrator';
 
 /* One voice's chapters with what the title page needs. */
 export const bookOf = ({ campaign, actors, chapters, voice }) => {
-  const pcs = Object.values(actors || {}).filter((a) => a.kind === 'pc');
+  const pcs = Object.values(actors || {}).filter((a) => a.kind === 'pc' && !a.arriving);
   const teller = pcs.find((a) => a.id === voice);
   const list = pcs.map((a) => a.name);
   const party = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] || '';

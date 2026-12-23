@@ -37,7 +37,7 @@ The log gives, in order, what each player typed for their character (PLAYER), wh
 
 WHAT THE PLAYERS TYPED IS RAW MATERIAL, NOT TEXT TO QUOTE. Turn it into what the character does, says, notices or wonders. "I ask the innkeeper about the lights" becomes the character asking, in words that suit them. "Can I see any tracks?" becomes the character crouching to look. Words a player clearly wrote as speech may be kept, tidied to fit. Leave out everything that belongs to the table and not to the world: questions about rules or the app, spells listed as options, dice, numbers, hit points, armour class, turns, rounds, squares and feet on a grid, corrections, jokes between players, and the Dungeon Master's requests such as "What do you do?". If a whole exchange is table talk, skip it without a trace.
 
-STAY TRUE TO THE LOG. Everything that happens in the chapter happened in the log, in the same order and with the same result. A miss is a miss and a failure is a failure, shown as events: the blade skids off the shield, the lock will not give. You may add small connecting detail such as gesture, weather, breath and the character's own passing thoughts, when it follows from what is there. Never add an event, a discovery, a person, a wound, a death or a decision, and never hint at something the characters do not know. Where the log is thin, be brief.
+STAY TRUE TO THE LOG. Everything that happens in the chapter happened in the log, in the same order and with the same result. A miss is a miss and a failure is a failure, shown as events: the blade skids off the shield, the lock will not give. You may add small connecting detail such as gesture, weather, breath and the character's own passing thoughts, when it follows from what is there. A character who joins partway is not there, and is not mentioned, until the log brings them in. Never add an event, a discovery, a person, a wound, a death or a decision, and never hint at something the characters do not know. Where the log is thin, be brief.
 
 WRITE IT AS FICTION. Past tense. Scenes with dialogue, not a summary, and not one paragraph per turn: join small actions, let quiet moments breathe, keep fights quick and clear. The DM's lines address the player as "you"; recast them in the book's voice and in fresh prose. Match the campaign's tone, PG-13 at most. Refer to a character as they or by name unless the log or their description makes their pronouns clear. Do not use em dashes.
 
@@ -47,7 +47,7 @@ FORMAT. The first line is the chapter's title alone: a few words, no number, no 
 
 // What the dice and rules decided, worth telling. Positions on the map, gold
 // totals, turn order and wiki entries are bookkeeping.
-const RESULTS = new Set(['attack', 'spell', 'damage', 'heal', 'check', 'save', 'death_save', 'condition', 'combat', 'move', 'rest', 'time', 'item']);
+const RESULTS = new Set(['attack', 'spell', 'damage', 'heal', 'check', 'save', 'death_save', 'condition', 'combat', 'move', 'rest', 'time', 'item', 'join']);
 
 /* One event as a line for the writer, or null if it is not part of the story. */
 const lineOf = (e) => {
@@ -138,7 +138,7 @@ const buildPrompt = ({ campaign, pcs, pages, voice, chapters, n, span }) => {
   const known = knownBy(pages, span.toSeq);
   if (known) out.push(`\n# What the party knows (for names and details; do not list it)\n${known}`);
   out.push(`\n# Voice\n${teller
-    ? `First person: ${teller.name} tells the story as "I", in words that suit them. They tell only what they saw, heard, felt or were told. Everyone else is in the third person.`
+    ? `First person: ${teller.name} tells the story as "I", in words that suit them. They tell only what they saw, heard, felt or were told. Anything before they joined the party they tell as they heard it from the others. Everyone else is in the third person.`
     : `Third person, close to the characters${pcs.length > 1 ? ', giving each of them their due' : ''}.`}`);
   if (prev) {
     out.push(`\n# The story so far\nChapters already written: ${before.map((c) => `${c.n}. ${c.title}`).join('; ')}\nThe last one ends:\n"""\n${prev.text.slice(-1800)}\n"""\nCarry on from there in the same style, without retelling it.`);
