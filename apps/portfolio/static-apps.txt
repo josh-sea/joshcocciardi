@@ -19,3 +19,4 @@ smash-run
 caroling
 battle-map
 cellar
+wod-clock

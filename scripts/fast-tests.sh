@@ -203,6 +203,10 @@ run "Test Battle Map" -- node apps/portfolio/test/battle-map.test.mjs
 # have, and the taste maths. Plain modules, no install needed.
 run "Test Cellar" -- node apps/portfolio/test/cellar.test.mjs
 
+# WOD Clock: rounds, rests, skipping, and every beep exactly once.
+# Plain module, no install needed.
+run "Test WOD Clock" -- node apps/portfolio/test/wod-clock.test.mjs
+
 if [ "${#failed[@]}" -gt 0 ]; then
   printf "Failed: %s\n" "${failed[@]}"
   exit 1

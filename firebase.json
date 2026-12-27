@@ -130,6 +130,10 @@
           "destination": "/projects/cellar/index.html"
         },
         {
+          "source": "/projects/wod-clock/**",
+          "destination": "/projects/wod-clock/index.html"
+        },
+        {
           "source": "!/projects/**",
           "destination": "/index.html"
         }
@@ -372,6 +376,15 @@
           ]
         },
         {
+          "source": "/projects/wod-clock/**/*.@(js|css)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
           "source": "/projects/tophat-spears/**/*.@(js|css)",
           "headers": [
             {
@@ -489,6 +502,11 @@
         {
           "source": "/cellar",
           "destination": "/projects/cellar/",
+          "type": 301
+        },
+        {
+          "source": "/wod",
+          "destination": "/projects/wod-clock/",
           "type": 301
         },
         {

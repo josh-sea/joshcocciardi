@@ -1,0 +1,7 @@
+{
+  "name": "wod-clock",
+  "private": true,
+  "type": "module",
+  "description": "WOD Clock. Lets node load the timing engine as an ES module for the tests.",
+  "scripts": { "test": "node ../portfolio/test/wod-clock.test.mjs" }
+}
