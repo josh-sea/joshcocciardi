@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WOD Clock</title>
+<meta name="description" content="A gym clock for your phone: EMOM, E2MOM and up, AMRAP and for-time timers, HIIT intervals, and programs you build from work and rest blocks.">
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WOD Clock">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<div id="setup">
+  <section class="face" aria-label="Workout preview">
+    <div class="face-top">
+      <h1>WOD Clock</h1>
+      <button id="open-settings" class="ghost" type="button">Settings</button>
+    </div>
+    <div class="face-mid">
+      <p id="face-name"></p>
+      <p id="face-time" class="digits"></p>
+      <p id="face-note"></p>
+    </div>
+    <div id="face-strip" class="strip" aria-hidden="true"></div>
+  </section>
+
+  <main class="panel">
+    <nav id="tabs" class="tabs" aria-label="Clock type"></nav>
+    <div id="form"></div>
+  </main>
+
+  <div class="startbar">
+    <button id="save" class="btn" type="button">Save</button>
+    <button id="start" class="btn go" type="button">Start</button>
+  </div>
+</div>
+
+<div id="run" hidden>
+  <div id="fill"></div>
+  <header class="run-top">
+    <div>
+      <p id="run-round"></p>
+      <p id="run-set"></p>
+    </div>
+    <button id="full" class="ghost" type="button" hidden>Full screen</button>
+  </header>
+  <div class="stage">
+    <div class="stage-in">
+      <p id="run-phase"></p>
+      <p id="run-time" class="digits" role="timer" aria-live="off"></p>
+      <p id="run-next"></p>
+    </div>
+  </div>
+  <div id="tally" class="tally" hidden>
+    <button id="tally-less" class="btn" type="button" aria-label="Remove a round">−1</button>
+    <button id="tally-more" class="btn big" type="button">+ Round</button>
+  </div>
+  <footer>
+    <div id="run-strip" class="strip" aria-hidden="true"></div>
+    <p id="run-totals"></p>
+    <div class="controls">
+      <button id="back" class="btn" type="button">Back</button>
+      <button id="pause" class="btn big" type="button">Pause</button>
+      <button id="next" class="btn" type="button">Skip</button>
+      <button id="end" class="btn" type="button">End</button>
+    </div>
+  </footer>
+</div>
+
+<div id="done" hidden>
+  <div class="done-in">
+    <h2 id="done-title"></h2>
+    <p id="done-time" class="digits"></p>
+    <p id="done-detail"></p>
+    <ol id="done-splits"></ol>
+    <label class="field"><span>Note for your log</span>
+      <input id="done-note" maxlength="140" autocomplete="off" placeholder="Rounds, weights, how it felt">
+    </label>
+    <div class="done-actions">
+      <button id="resume" class="btn" type="button">Keep going</button>
+      <button id="again" class="btn" type="button">Run it again</button>
+      <button id="log-it" class="btn go" type="button">Save to log</button>
+      <button id="discard" class="btn" type="button">Close without logging</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <form method="dialog">
+    <h2 id="settings-title">Settings</h2>
+    <label class="field"><span>Lead-in before the clock starts</span>
+      <select id="s-prep">
+        <option value="0">None</option><option value="3">3 seconds</option><option value="5">5 seconds</option>
+        <option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option>
+      </select>
+    </label>
+    <label class="field"><span>Beep volume</span><input id="s-volume" type="range" min="0" max="100" step="5"></label>
+    <label class="check"><input id="s-voice" type="checkbox"><span>Voice calls: rounds, rest, movements, halfway</span></label>
+    <label class="check"><input id="s-ten" type="checkbox"><span>10 second warning</span></label>
+    <label class="check" id="s-buzz-row"><input id="s-buzz" type="checkbox"><span>Vibrate</span></label>
+    <label class="check" id="s-loud-row"><input id="s-loud" type="checkbox"><span>Beep even when the phone is on silent (may pause your music)</span></label>
+    <p class="hint">Keep the clock on screen while you train. Phones mute web pages once they are locked. The time stays right either way.</p>
+    <div class="row">
+      <button id="s-test" class="btn" type="button">Test sound</button>
+      <button class="btn go" value="close">Done</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="namer" aria-labelledby="namer-title">
+  <form id="namer-form" method="dialog">
+    <h2 id="namer-title">Save this workout</h2>
+    <label class="field"><span>Name</span><input id="namer-name" maxlength="50" autocomplete="off" required></label>
+    <div class="row">
+      <button id="namer-cancel" class="btn" type="button">Cancel</button>
+      <button class="btn go" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
