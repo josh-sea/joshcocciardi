@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Earshot</title>
+<meta name="description" content="Ear training in short rounds: name notes, intervals and chords by ear, and play tunes back on a keyboard.">
+<meta name="theme-color" content="#ff6a45">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Earshot">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app"></div>
+
+<dialog id="settings" aria-labelledby="set-title">
+  <form method="dialog">
+    <h2 id="set-title">Settings</h2>
+    <label class="field"><span>Sound</span><select id="set-voice"></select></label>
+    <label class="field"><span>Volume</span><input id="set-volume" type="range" min="5" max="100"></label>
+    <label class="field"><span>Questions a day</span>
+      <select id="set-goal"><option>10</option><option>20</option><option>30</option><option>50</option></select></label>
+    <label class="tick"><input id="set-ref" type="checkbox"><span>Play C before each note<small>Turn off to test your memory for pitch.</small></span></label>
+    <label class="tick"><input id="set-auto" type="checkbox"><span>Move on after a right answer</span></label>
+    <div class="row">
+      <button id="set-test" class="btn line" type="button">Test sound</button>
+      <button class="btn" value="close">Done</button>
+    </div>
+    <button id="set-reset" class="link" type="button">Erase all progress</button>
+  </form>
+</dialog>
+<div id="say" class="sr" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

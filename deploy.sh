@@ -76,6 +76,8 @@
 #                       → served at /projects/cellar
 #   apps/wod-clock/     - WOD Clock: EMOM, AMRAP, for time, HIIT and custom interval clock (static, local storage)
 #                       → served at /projects/wod-clock
+#   apps/earshot/       - Earshot: ear training for notes, intervals, chords and tunes (static, local storage)
+#                       → served at /projects/earshot
 #
 # Hosting is multi-site: the "portfolio" target deploys apps/portfolio/build/
 # (all sub-apps are built into apps/portfolio/public/ before portfolio builds),
@@ -109,6 +111,7 @@ CAROLING_DIR="$ROOT_DIR/apps/caroling"
 BATTLEMAP_DIR="$ROOT_DIR/apps/battle-map"
 CELLAR_DIR="$ROOT_DIR/apps/cellar"
 WODCLOCK_DIR="$ROOT_DIR/apps/wod-clock"
+EARSHOT_DIR="$ROOT_DIR/apps/earshot"
 WORKBOOK_DIR="$ROOT_DIR/apps/workbook"
 GATEKEEPER_DIR="$ROOT_DIR/apps/gatekeeper/app"
 
@@ -476,6 +479,21 @@ build_wodclock() {
     success "wod-clock copied"
 }
 
+build_earshot() {
+    # No build step. The engine and synth have a dependency-free suite.
+    log "Testing Earshot..."
+    cd "$ROOT_DIR"
+    node apps/portfolio/test/earshot.test.mjs || fail "Earshot tests failed"
+
+    log "Copying earshot to portfolio/public/projects/earshot (no build step)..."
+    mkdir -p "$PORTFOLIO_DIR/public/projects/earshot"
+    rm -rf "$PORTFOLIO_DIR/public/projects/earshot"/*
+    cp -r "$EARSHOT_DIR"/* "$PORTFOLIO_DIR/public/projects/earshot/"
+    rm -f "$PORTFOLIO_DIR/public/projects/earshot/README.md" \
+          "$PORTFOLIO_DIR/public/projects/earshot/package.json"
+    success "earshot copied"
+}
+
 build_portfolio() {
     # Swing Coach ships as a single static page inside public/, with its swing
     # geometry inlined. The suite lifts that engine out of the page and runs
@@ -558,6 +576,7 @@ deploy_hosting() {
     echo "  Battle Map:     https://www.joshcocciardi.com/projects/battle-map  (short link: /battlemap)"
     echo "  Cellar:         https://www.joshcocciardi.com/projects/cellar  (short link: /cellar)"
     echo "  WOD Clock:      https://www.joshcocciardi.com/projects/wod-clock  (short link: /wod)"
+    echo "  Earshot:        https://www.joshcocciardi.com/projects/earshot  (short link: /ear)"
     echo "  Camboy:         https://www.joshcocciardi.com/projects/camboy  (Sweat Boy, Boulder Smash, Dark Hat, Conway's DOOM)"
     echo "  Camboku:        https://www.joshcocciardi.com/projects/camboku  (short link: /camboku)"
     echo "  Meal Planner:   https://www.joshcocciardi.com/tools/meal-planner"
@@ -730,6 +749,7 @@ case "${1:-all}" in
         build_battlemap
         build_cellar
         build_wodclock
+        build_earshot
         build_workbook
         build_portfolio
         deploy_firestore
@@ -1049,9 +1069,17 @@ case "${1:-all}" in
         build_portfolio
         deploy_hosting
         ;;
+    earshot)
+        echo "========================================"
+        echo "  Deploying Earshot"
+        echo "========================================"
+        build_earshot
+        build_portfolio
+        deploy_hosting
+        ;;
     *)
         echo "Unknown command: $1"
-        echo "Usage: ./deploy.sh [all|portfolio|email|moments|collector|workbook|playball|canitwo|recipebox|psx|solra|myreadingbuddy|mise|seasonal-box|narrative-lab|gatekeeper|tophat|party|swarm|casino|lorekeeper|daybook|whistle|cannon|bubbles|smash|caroling|battlemap|cellar|wod|roy|weather|verdict|subdomains|ezpayze|firestore|storage]"
+        echo "Usage: ./deploy.sh [all|portfolio|email|moments|collector|workbook|playball|canitwo|recipebox|psx|solra|myreadingbuddy|mise|seasonal-box|narrative-lab|gatekeeper|tophat|party|swarm|casino|lorekeeper|daybook|whistle|cannon|bubbles|smash|caroling|battlemap|cellar|wod|earshot|roy|weather|verdict|subdomains|ezpayze|firestore|storage]"
         exit 1
         ;;
 esac

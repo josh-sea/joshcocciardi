@@ -134,6 +134,10 @@
           "destination": "/projects/wod-clock/index.html"
         },
         {
+          "source": "/projects/earshot/**",
+          "destination": "/projects/earshot/index.html"
+        },
+        {
           "source": "!/projects/**",
           "destination": "/index.html"
         }
@@ -385,6 +389,15 @@
           ]
         },
         {
+          "source": "/projects/earshot/**/*.@(js|css)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
           "source": "/projects/tophat-spears/**/*.@(js|css)",
           "headers": [
             {
@@ -507,6 +520,11 @@
         {
           "source": "/wod",
           "destination": "/projects/wod-clock/",
+          "type": 301
+        },
+        {
+          "source": "/ear",
+          "destination": "/projects/earshot/",
           "type": 301
         },
         {

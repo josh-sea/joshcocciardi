@@ -1,0 +1,7 @@
+{
+  "name": "earshot",
+  "private": true,
+  "type": "module",
+  "description": "Earshot. Lets node load the engine and synth as ES modules for the tests.",
+  "scripts": { "test": "node ../portfolio/test/earshot.test.mjs" }
+}
