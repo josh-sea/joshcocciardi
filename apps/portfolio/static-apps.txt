@@ -20,3 +20,4 @@ caroling
 battle-map
 cellar
 wod-clock
+earshot

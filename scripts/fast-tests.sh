@@ -207,6 +207,10 @@ run "Test Cellar" -- node apps/portfolio/test/cellar.test.mjs
 # Plain module, no install needed.
 run "Test WOD Clock" -- node apps/portfolio/test/wod-clock.test.mjs
 
+# Earshot: questions, unlocking, streaks, and whether the notes are in tune.
+# Plain modules, no install needed.
+run "Test Earshot" -- node apps/portfolio/test/earshot.test.mjs
+
 if [ "${#failed[@]}" -gt 0 ]; then
   printf "Failed: %s\n" "${failed[@]}"
   exit 1
